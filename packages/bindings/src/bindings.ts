@@ -4,12 +4,24 @@
 
 import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
 	ping: (options?: InvokeOptions) => __TAURI_INVOKE<string>("ping", undefined, options),
 	getAppInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("get_app_info", undefined, options),
 	listPods: (namespace: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PodInfo[]>("list_pods", { namespace }, options),
+	listClusters: (options?: InvokeOptions) => __TAURI_INVOKE<ClusterInfo_Serialize[]>("list_clusters", undefined, options),
+	importKubeconfig: (path: string | null, text: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ClusterId[]>("import_kubeconfig", { path, text }, options),
+	removeCluster: (id: ClusterId, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_cluster", { id }, options),
+	connect: (id: ClusterId, options?: InvokeOptions) => __TAURI_INVOKE<null>("connect", { id }, options),
+	disconnect: (id: ClusterId, options?: InvokeOptions) => __TAURI_INVOKE<null>("disconnect", { id }, options),
+	updateClusterMeta: (id: ClusterId, color: string | null, favorite: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<ClusterInfo_Serialize>("update_cluster_meta", { id, color, favorite }, options),
+};
+
+/** Events */
+export const events = {
+	clusterStatusChanged: makeEvent<ClusterStatusChanged, ClusterStatusChanged>("cluster-status-changed"),
 };
 
 /* Types */
@@ -17,6 +29,46 @@ export type AppInfo = {
 	version: string,
 	name: string,
 };
+
+export type AuthKind = { type: "Certificate" } | { type: "Token" } | { type: "Exec"; plugin: string } | { type: "Oidc" } | { type: "Unknown" };
+
+/**
+ *  Stable identifier for a cluster context.
+ *  Computed as hex(SHA-256(kubeconfig_path + "\0" + context_name)) — implemented in M1-02.
+ */
+export type ClusterId = string;
+
+export type ClusterInfo = ClusterInfo_Serialize | ClusterInfo_Deserialize;
+
+export type ClusterInfo_Deserialize = {
+	id: ClusterId,
+	name: string,
+	server: string,
+	authKind: AuthKind,
+	color?: string | null,
+	favorite: boolean,
+	kubeconfigPath: string,
+	contextName: string,
+};
+
+export type ClusterInfo_Serialize = {
+	id: ClusterId,
+	name: string,
+	server: string,
+	authKind: AuthKind,
+	color: string | null,
+	favorite: boolean,
+	kubeconfigPath: string,
+	contextName: string,
+};
+
+/**  Emitted whenever a cluster's connection status changes. */
+export type ClusterStatusChanged = {
+	id: ClusterId,
+	status: ConnectionStatus,
+};
+
+export type ConnectionStatus = { type: "Disconnected" } | { type: "Connecting" } | { type: "Connected"; version: string } | { type: "Error"; code: string; message: string };
 
 export type PodInfo = {
 	name: string,
@@ -26,3 +78,29 @@ export type PodInfo = {
 	total: number,
 	restarts: number,
 };
+
+/* Tauri Specta runtime */
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
+}
