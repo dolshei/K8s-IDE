@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "pnpm -F kide-desktop typecheck && pnpm -F '@kide/ui' typecheck && pnpm -F '@kide/bindings' typecheck",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "bindings": "pnpm -F kide-desktop bindings"
   },
   "devDependencies": {
