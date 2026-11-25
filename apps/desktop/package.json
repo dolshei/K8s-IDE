@@ -1,0 +1,27 @@
+{
+  "name": "kide-desktop",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "typecheck": "vue-tsc --noEmit",
+    "bindings": "echo 'bindings generation: placeholder (M0-03)'"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.5",
+    "vue": "3.5.46"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6",
+    "@types/node": "22.20.7",
+    "@vitejs/plugin-vue": "6.0.11",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.3.14"
+  }
+}

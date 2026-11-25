@@ -1,0 +1,18 @@
+{
+  "name": "@kide/ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vue": "3.5.46",
+    "vue-tsc": "3.3.14"
+  }
+}

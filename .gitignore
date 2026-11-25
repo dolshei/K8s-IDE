@@ -1,0 +1,27 @@
+# Logs
+*.log
+
+# Node
+node_modules/
+dist/
+.pnpm-store/
+
+# Rust / Cargo
+target/
+Cargo.lock
+
+# Tauri
+.tauri/
+apps/desktop/src-tauri/gen/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
+.idea/
+
+# Local env
+.env.local
+.env.*.local

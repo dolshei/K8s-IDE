@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/kide-core",
+  "crates/kide-terminal",
+  "crates/kide-store",
+  "apps/desktop/src-tauri",
+]
+
+[workspace.package]
+authors = ["K8s IDE Contributors"]
+edition = "2021"
+license = "TBD"
+repository = "https://github.com/dolshei/K8s-IDE"
+rust-version = "1.80"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.44", features = ["full"] }
+thiserror = "2.0"
+anyhow = "1.0"
+tracing = "0.1"
+tauri = { version = "2.12.7", features = [] }
+
+[profile.dev]
+opt-level = 0
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
