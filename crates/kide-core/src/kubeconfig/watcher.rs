@@ -1,6 +1,6 @@
 //! Watches kubeconfig files for changes and forwards events over a tokio channel.
 
-use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{event::ModifyKind, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::PathBuf;
 use tokio::sync::mpsc;
 
@@ -50,9 +50,14 @@ impl KubeconfigWatcher {
                         continue;
                     }
                 };
+                // Only react to actual content/name changes; metadata changes
+                // (atime, permissions) must not cause a spurious reload.
                 let relevant = matches!(
                     event.kind,
-                    EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
+                    EventKind::Create(_)
+                        | EventKind::Modify(ModifyKind::Data(_))
+                        | EventKind::Modify(ModifyKind::Name(_))
+                        | EventKind::Remove(_)
                 );
                 if relevant && tokio_tx.blocking_send(ChangeEvent::KubeconfigChanged).is_err() {
                     break;
@@ -92,6 +97,10 @@ mod tests {
         drop(watcher);
     }
 
+    // inotify (Linux) guarantees no event for pure reads; FSEvents (macOS) and
+    // ReadDirectoryChangesW (Windows) have coarser granularity and may fire on
+    // atime changes, so this test is Linux-only.
+    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn no_event_for_access_only() {
         let dir = tempfile::tempdir().unwrap();
