@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Config
+clusters:
+  - name: broken-cluster
+    cluster: {}
+contexts:
+  - name: broken-ctx
+    context:
+      cluster: broken-cluster
+      user: some-user
+users:
+  - name: some-user
+    user:
+      token: REDACTED
