@@ -9,10 +9,20 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 export const commands = {
 	ping: (options?: InvokeOptions) => __TAURI_INVOKE<string>("ping", undefined, options),
 	getAppInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("get_app_info", undefined, options),
+	listPods: (namespace: string | null, options?: InvokeOptions) => __TAURI_INVOKE<PodInfo[]>("list_pods", { namespace }, options),
 };
 
 /* Types */
 export type AppInfo = {
 	version: string,
 	name: string,
+};
+
+export type PodInfo = {
+	name: string,
+	namespace: string,
+	phase: string,
+	ready: number,
+	total: number,
+	restarts: number,
 };

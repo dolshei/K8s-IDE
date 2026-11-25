@@ -17,4 +17,15 @@ export default {
     disconnected: '연결 끊김',
     error: '오류',
   },
+  pod: {
+    title: '파드',
+    noPods: '파드 없음',
+    loadError: '파드 목록을 불러오지 못했습니다',
+    colName: '이름',
+    colNamespace: '네임스페이스',
+    colPhase: '상태',
+    colReady: '준비',
+    colRestarts: '재시작',
+    loading: '불러오는 중…',
+  },
 };

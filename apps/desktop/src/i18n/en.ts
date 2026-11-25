@@ -17,4 +17,15 @@ export default {
     disconnected: 'Disconnected',
     error: 'Error',
   },
+  pod: {
+    title: 'Pods',
+    noPods: 'No pods',
+    loadError: 'Failed to load pods',
+    colName: 'Name',
+    colNamespace: 'Namespace',
+    colPhase: 'Status',
+    colReady: 'Ready',
+    colRestarts: 'Restarts',
+    loading: 'Loading…',
+  },
 };
