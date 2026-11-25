@@ -38,6 +38,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@kide/bindings':
+        specifier: workspace:*
+        version: link:../../packages/bindings
       '@tauri-apps/api':
         specifier: 2.12.5
         version: 2.12.5
