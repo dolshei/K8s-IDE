@@ -50,13 +50,17 @@ impl KubeconfigWatcher {
                         continue;
                     }
                 };
-                // Only react to actual content/name changes; metadata changes
-                // (atime, permissions) must not cause a spurious reload.
+                // React to content/name/generic changes.
+                // Metadata-only events (atime, permissions) are excluded to
+                // avoid spurious kubeconfig reloads on macOS (FSEvents fires
+                // Modify(Metadata(AccessTime)) on reads).
                 let relevant = matches!(
                     event.kind,
                     EventKind::Create(_)
                         | EventKind::Modify(ModifyKind::Data(_))
                         | EventKind::Modify(ModifyKind::Name(_))
+                        | EventKind::Modify(ModifyKind::Any)
+                        | EventKind::Modify(ModifyKind::Other)
                         | EventKind::Remove(_)
                 );
                 if relevant && tokio_tx.blocking_send(ChangeEvent::KubeconfigChanged).is_err() {

@@ -35,7 +35,8 @@ mod tests {
     #[test]
     fn returns_env_paths() {
         let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("KUBECONFIG", "/tmp/a.yaml:/tmp/b.yaml");
+        let val = format!("/tmp/a.yaml{PATH_SEP}/tmp/b.yaml");
+        std::env::set_var("KUBECONFIG", &val);
         let paths = discover_paths();
         std::env::remove_var("KUBECONFIG");
 
@@ -45,7 +46,8 @@ mod tests {
     #[test]
     fn skips_empty_segments() {
         let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("KUBECONFIG", ":/tmp/a.yaml:");
+        let val = format!("{PATH_SEP}/tmp/a.yaml{PATH_SEP}");
+        std::env::set_var("KUBECONFIG", &val);
         let paths = discover_paths();
         std::env::remove_var("KUBECONFIG");
 
