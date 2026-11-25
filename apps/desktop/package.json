@@ -14,6 +14,10 @@
   "dependencies": {
     "@kide/bindings": "workspace:*",
     "@tauri-apps/api": "2.12.5",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "monaco-editor": "^0.58.0",
+    "monaco-yaml": "^5.5.1",
     "pinia": "^4.1.0",
     "vue": "3.5.46",
     "vue-i18n": "^11.4.23",

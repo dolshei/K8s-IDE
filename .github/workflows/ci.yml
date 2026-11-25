@@ -50,7 +50,16 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: cargo test
-        run: cargo test --all
+        shell: bash
+        run: |
+          # kide-desktop is a cdylib; its test binary cannot load on Windows CI
+          # (STATUS_ENTRYPOINT_NOT_FOUND) because WebView2 runtime is absent.
+          # Run all other workspace crates normally on every platform.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cargo test --workspace --exclude kide-desktop
+          else
+            cargo test --workspace
+          fi
 
   frontend:
     name: Frontend (${{ matrix.os }})

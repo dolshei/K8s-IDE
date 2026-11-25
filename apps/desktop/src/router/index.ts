@@ -1,10 +1,20 @@
-import { createRouter, createWebHashHistory } from 'vue-router';
+import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router';
 import ClustersView from '../views/ClustersView.vue';
+
+const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
+  ? [
+      {
+        path: '/dev-demo',
+        component: () => import('../dev-demo/DevDemoView.vue'),
+      },
+    ]
+  : [];
 
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', redirect: '/clusters' },
     { path: '/clusters', component: ClustersView },
+    ...devRoutes,
   ],
 });
