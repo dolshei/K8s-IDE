@@ -8,6 +8,7 @@ export default {
     network: 'Network',
     storage: 'Storage',
     config: 'Config',
+    settings: 'Settings',
   },
   cluster: {
     noCluster: 'No clusters',
@@ -22,6 +23,17 @@ export default {
     import: 'Import',
     importing: 'Importing…',
     kubeconfigPathHint: 'Path to kubeconfig (e.g. ~/.kube/config)',
+  },
+  settings: {
+    title: 'Settings',
+    sectionAppearance: 'Appearance',
+    language: 'Language',
+    langKo: '한국어',
+    langEn: 'English',
+    theme: 'Theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'System',
   },
   pod: {
     title: 'Pods',
