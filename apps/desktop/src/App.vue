@@ -4,6 +4,8 @@ import { RouterView, RouterLink } from 'vue-router';
 
 const { t } = useI18n();
 
+import { useSettingsStore } from './stores/settings';
+
 const navItems = [
   { to: '/clusters', label: 'nav.clusters', icon: '⬡' },
   { to: '/workloads', label: 'nav.workloads', icon: '⚙' },
@@ -11,6 +13,8 @@ const navItems = [
   { to: '/storage', label: 'nav.storage', icon: '⬡' },
   { to: '/config', label: 'nav.config', icon: '⬡' },
 ] as const;
+
+useSettingsStore();
 </script>
 
 <template>
@@ -43,6 +47,18 @@ const navItems = [
           </RouterLink>
         </li>
       </ul>
+      <div class="sidebar-footer">
+        <RouterLink
+          to="/settings"
+          class="nav-item"
+        >
+          <span
+            class="nav-icon"
+            aria-hidden="true"
+          >⚙</span>
+          <span class="nav-label">{{ t('nav.settings') }}</span>
+        </RouterLink>
+      </div>
     </nav>
     <main class="main-area">
       <RouterView />
@@ -52,6 +68,25 @@ const navItems = [
 
 <style>
 @import '@kide/ui/src/tokens.css';
+
+[data-theme='light'] {
+  --color-bg-base: #f4f5f9;
+  --color-bg-surface: #ffffff;
+  --color-bg-elevated: #edeef5;
+  --color-bg-hover: #e2e4f0;
+  --color-border: #c8cce0;
+  --color-border-subtle: #dfe1ee;
+  --color-text-primary: #1a1d2e;
+  --color-text-secondary: #4a5070;
+  --color-text-disabled: #9aa3c2;
+  --color-accent: #3b68d8;
+  --color-accent-hover: #2a57c8;
+  --color-accent-active: #1a47b8;
+  --color-success: #2e7d55;
+  --color-warning: #b87415;
+  --color-error: #c0393a;
+  --color-info: #3b68d8;
+}
 
 *,
 *::before,
@@ -104,6 +139,11 @@ body,
   list-style: none;
   padding: var(--space-2) 0;
   flex: 1;
+}
+
+.sidebar-footer {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .nav-item {

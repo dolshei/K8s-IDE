@@ -8,6 +8,7 @@ export default {
     network: 'Network',
     storage: 'Storage',
     config: 'Config',
+    settings: 'Settings',
   },
   cluster: {
     noCluster: 'No clusters',
@@ -16,6 +17,17 @@ export default {
     connected: 'Connected',
     disconnected: 'Disconnected',
     error: 'Error',
+  },
+  settings: {
+    title: 'Settings',
+    sectionAppearance: 'Appearance',
+    language: 'Language',
+    langKo: '한국어',
+    langEn: 'English',
+    theme: 'Theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'System',
   },
   pod: {
     title: 'Pods',

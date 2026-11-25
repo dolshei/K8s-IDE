@@ -8,6 +8,7 @@ export default {
     network: '네트워크',
     storage: '스토리지',
     config: '설정',
+    settings: '환경 설정',
   },
   cluster: {
     noCluster: '클러스터 없음',
@@ -16,6 +17,17 @@ export default {
     connected: '연결됨',
     disconnected: '연결 끊김',
     error: '오류',
+  },
+  settings: {
+    title: '환경 설정',
+    sectionAppearance: '화면',
+    language: '언어',
+    langKo: '한국어',
+    langEn: 'English',
+    theme: '테마',
+    themeLight: '라이트',
+    themeDark: '다크',
+    themeSystem: '시스템',
   },
   pod: {
     title: '파드',
