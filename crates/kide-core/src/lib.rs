@@ -1,6 +1,7 @@
 //! Core cluster connectivity and resource management. No Tauri dependency.
 
 pub mod cluster;
+pub mod pods;
 
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
