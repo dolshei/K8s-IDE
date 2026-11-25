@@ -12,10 +12,16 @@ export default {
   cluster: {
     noCluster: 'No clusters',
     addCluster: 'Add cluster',
+    connect: 'Connect',
+    disconnect: 'Disconnect',
     connecting: 'Connecting…',
     connected: 'Connected',
     disconnected: 'Disconnected',
     error: 'Error',
+    loading: 'Loading…',
+    import: 'Import',
+    importing: 'Importing…',
+    kubeconfigPathHint: 'Path to kubeconfig (e.g. ~/.kube/config)',
   },
   pod: {
     title: 'Pods',
