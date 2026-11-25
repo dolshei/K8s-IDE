@@ -12,10 +12,16 @@ export default {
   cluster: {
     noCluster: '클러스터 없음',
     addCluster: '클러스터 추가',
+    connect: '연결',
+    disconnect: '연결 해제',
     connecting: '연결 중…',
     connected: '연결됨',
     disconnected: '연결 끊김',
     error: '오류',
+    loading: '불러오는 중…',
+    import: '가져오기',
+    importing: '가져오는 중…',
+    kubeconfigPathHint: 'kubeconfig 파일 경로 (예: ~/.kube/config)',
   },
   pod: {
     title: '파드',

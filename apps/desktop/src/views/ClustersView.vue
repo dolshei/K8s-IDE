@@ -1,15 +1,30 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useClusterStore } from '../stores/cluster';
 import { usePodStore } from '../stores/pod';
+import ClusterList from '../features/clusters/ClusterList.vue';
+import { clusterApi } from '../api';
+import type { ClusterStatusChanged } from '../api/cluster';
+import type { Event } from '@tauri-apps/api/event';
 
 const { t } = useI18n();
 const clusterStore = useClusterStore();
 const podStore = usePodStore();
 
-onMounted(() => {
+let unlistenStatus: (() => void) | null = null;
+
+onMounted(async () => {
   podStore.fetchPods(null);
+  unlistenStatus = await clusterApi.clusterEvents.statusChanged.listen(
+    (event: Event<ClusterStatusChanged>) => {
+      clusterStore.handleStatusChanged(event.payload.id, event.payload.status);
+    },
+  );
+});
+
+onUnmounted(() => {
+  if (unlistenStatus) unlistenStatus();
 });
 </script>
 
@@ -17,12 +32,7 @@ onMounted(() => {
   <div class="clusters-view">
     <h2>{{ t('nav.clusters') }}</h2>
 
-    <p
-      v-if="clusterStore.clusters.length === 0"
-      class="empty"
-    >
-      {{ t('cluster.noCluster') }}
-    </p>
+    <ClusterList />
 
     <!-- Pod list -->
     <section class="pod-section">
@@ -100,24 +110,17 @@ onMounted(() => {
   margin-bottom: var(--space-4);
 }
 
-.empty {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-base);
-  margin-bottom: var(--space-4);
-}
-
 .pod-section {
   margin-top: var(--space-4);
 }
 
 .section-title {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-secondary);
   margin-bottom: var(--space-3);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: var(--font-size-xs);
 }
 
 .status-msg {
