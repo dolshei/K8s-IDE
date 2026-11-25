@@ -9,9 +9,10 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "vue-tsc --noEmit",
-    "bindings": "echo 'bindings generation: placeholder (M0-03)'"
+    "bindings": "cargo test -p kide-desktop export_bindings -- --nocapture"
   },
   "dependencies": {
+    "@kide/bindings": "workspace:*",
     "@tauri-apps/api": "2.12.5",
     "vue": "3.5.46"
   },
