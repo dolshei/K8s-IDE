@@ -1,20 +1,146 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
+import { RouterView, RouterLink } from 'vue-router';
+
+const { t } = useI18n();
+
+const navItems = [
+  { to: '/clusters', label: 'nav.clusters', icon: '⬡' },
+  { to: '/workloads', label: 'nav.workloads', icon: '⚙' },
+  { to: '/network', label: 'nav.network', icon: '⬡' },
+  { to: '/storage', label: 'nav.storage', icon: '⬡' },
+  { to: '/config', label: 'nav.config', icon: '⬡' },
+] as const;
 </script>
 
 <template>
-  <main>
-    <h1>K8s IDE</h1>
-  </main>
+  <div class="app-shell">
+    <nav
+      class="sidebar"
+      role="navigation"
+      :aria-label="t('app.name')"
+    >
+      <div class="sidebar-header">
+        <span class="app-name">{{ t('app.name') }}</span>
+      </div>
+      <ul
+        class="nav-list"
+        role="list"
+      >
+        <li
+          v-for="item in navItems"
+          :key="item.to"
+        >
+          <RouterLink
+            :to="item.to"
+            class="nav-item"
+          >
+            <span
+              class="nav-icon"
+              aria-hidden="true"
+            >{{ item.icon }}</span>
+            <span class="nav-label">{{ t(item.label) }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
+    <main class="main-area">
+      <RouterView />
+    </main>
+  </div>
 </template>
 
 <style>
-* {
+@import '@kide/ui/src/tokens.css';
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-body {
-  font-family: system-ui, -apple-system, sans-serif;
+html,
+body,
+#app {
+  height: 100%;
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  -webkit-font-smoothing: antialiased;
+}
+</style>
+
+<style scoped>
+.app-shell {
+  display: flex;
+  height: 100%;
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  background: var(--color-bg-surface);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.sidebar-header {
+  padding: var(--space-4) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.app-name {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: 0.02em;
+}
+
+.nav-list {
+  list-style: none;
+  padding: var(--space-2) 0;
+  flex: 1;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: var(--font-size-base);
+  border-radius: 0;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.nav-item:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.nav-item.router-link-active {
+  background: var(--color-bg-elevated);
+  color: var(--color-accent);
+}
+
+.nav-icon {
+  font-size: 14px;
+  width: 18px;
+  text-align: center;
+}
+
+.nav-label {
+  flex: 1;
+}
+
+.main-area {
+  flex: 1;
+  overflow: auto;
+  background: var(--color-bg-base);
 }
 </style>
