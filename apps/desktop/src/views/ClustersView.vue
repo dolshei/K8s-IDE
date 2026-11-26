@@ -1,30 +1,14 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useClusterStore } from '../stores/cluster';
 import { usePodStore } from '../stores/pod';
 import ClusterList from '../features/clusters/ClusterList.vue';
-import { clusterApi } from '../api';
-import type { ClusterStatusChanged } from '../api/cluster';
-import type { Event } from '@tauri-apps/api/event';
 
 const { t } = useI18n();
-const clusterStore = useClusterStore();
 const podStore = usePodStore();
 
-let unlistenStatus: (() => void) | null = null;
-
-onMounted(async () => {
+onMounted(() => {
   podStore.fetchPods(null);
-  unlistenStatus = await clusterApi.clusterEvents.statusChanged.listen(
-    (event: Event<ClusterStatusChanged>) => {
-      clusterStore.handleStatusChanged(event.payload.id, event.payload.status);
-    },
-  );
-});
-
-onUnmounted(() => {
-  if (unlistenStatus) unlistenStatus();
 });
 </script>
 
