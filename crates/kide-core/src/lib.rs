@@ -1,6 +1,7 @@
 //! Core cluster connectivity and resource management. No Tauri dependency.
 
 pub mod cluster;
+pub mod kubeconfig;
 pub mod pods;
 
 pub fn version() -> &'static str {

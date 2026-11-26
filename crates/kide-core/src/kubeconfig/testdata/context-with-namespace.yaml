@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Config
+clusters:
+  - name: local-cluster
+    cluster:
+      server: https://localhost:6443
+contexts:
+  - name: app-ns
+    context:
+      cluster: local-cluster
+      user: local-user
+      namespace: my-namespace
+users:
+  - name: local-user
+    user:
+      token: REDACTED

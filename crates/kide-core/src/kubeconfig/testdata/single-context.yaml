@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Config
+current-context: minikube
+clusters:
+  - name: minikube
+    cluster:
+      server: https://192.168.49.2:8443
+      certificate-authority: /home/user/.minikube/ca.crt
+contexts:
+  - name: minikube
+    context:
+      cluster: minikube
+      user: minikube
+users:
+  - name: minikube
+    user:
+      client-certificate: /home/user/.minikube/profiles/minikube/client.crt
+      client-key: /home/user/.minikube/profiles/minikube/client.key
