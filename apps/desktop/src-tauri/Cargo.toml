@@ -21,6 +21,9 @@ kide-core = { path = "../../../crates/kide-core" }
 kide-store = { path = "../../../crates/kide-store" }
 tauri-specta = { version = "2.0.0-rc.21", features = ["derive", "typescript"] }
 specta = { version = "2.0.0-rc.28", features = ["derive"] }
+tokio = { workspace = true }
+dirs = "5"
+tracing = { workspace = true }
 
 [dev-dependencies]
 specta-typescript = "0.0.15"
