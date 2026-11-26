@@ -2,6 +2,7 @@
 
 pub mod cluster_repo;
 pub mod db;
+pub mod secrets;
 
 pub use cluster_repo::{ClusterRecord, ClusterRepository, StoreError};
 pub use db::open;

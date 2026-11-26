@@ -1,5 +1,6 @@
 //! Core cluster connectivity and resource management. No Tauri dependency.
 
+pub mod auth;
 pub mod cluster;
 pub mod kubeconfig;
 pub mod pods;
