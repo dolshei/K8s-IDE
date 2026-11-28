@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n';
 import type { PropagationPolicy } from '../../api/mutate';
 
-const props = defineProps<{
+defineProps<{
   visible: boolean;
   resourceNames: string[];
   loading: boolean;
