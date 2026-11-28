@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
-use kide_core::mutate::{self, ApplyError, ResourceTarget};
+use kide_core::mutate::{self, ApplyError, DeletePropagation, ResourceTarget};
 
 use crate::state::AppState;
 
@@ -210,11 +210,41 @@ pub async fn apply_resource(
 pub async fn delete_resources(
     refs: Vec<ResourceRef>,
     propagation: PropagationPolicy,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
 ) -> Result<(), MutationError> {
-    // Stub: implemented in M3-03
-    let _ = (refs, propagation);
-    Err(MutationError::internal("not yet implemented"))
+    let dp = match propagation {
+        PropagationPolicy::Foreground => DeletePropagation::Foreground,
+        PropagationPolicy::Background => DeletePropagation::Background,
+        PropagationPolicy::Orphan => DeletePropagation::Orphan,
+    };
+
+    for resource_ref in refs {
+        let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+        let client = state
+            .connection
+            .get_client(&core_id)
+            .await
+            .ok_or_else(|| MutationError::internal("cluster not connected"))?;
+
+        let name = resource_ref
+            .name
+            .as_deref()
+            .ok_or_else(|| MutationError::internal("resource name required for delete"))?;
+        let plural = kide_core::discovery::kind_to_plural(&resource_ref.kind);
+
+        let target = ResourceTarget {
+            group: &resource_ref.group,
+            version: &resource_ref.version,
+            kind: &resource_ref.kind,
+            plural: &plural,
+            namespace: resource_ref.namespace.as_deref(),
+            name,
+        };
+        mutate::delete_resource((*client).clone(), target, dp)
+            .await
+            .map_err(MutationError::from)?;
+    }
+    Ok(())
 }
 
 /// Scale a workload to `replicas`.
@@ -223,36 +253,100 @@ pub async fn delete_resources(
 pub async fn scale_resource(
     resource_ref: ResourceRef,
     replicas: u32,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
 ) -> Result<(), MutationError> {
-    // Stub: implemented in M3-03
-    let _ = (resource_ref, replicas);
-    Err(MutationError::internal("not yet implemented"))
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    let client = state
+        .connection
+        .get_client(&core_id)
+        .await
+        .ok_or_else(|| MutationError::internal("cluster not connected"))?;
+
+    let name = resource_ref
+        .name
+        .as_deref()
+        .ok_or_else(|| MutationError::internal("resource name required for scale"))?;
+    let plural = kide_core::discovery::kind_to_plural(&resource_ref.kind);
+
+    let target = ResourceTarget {
+        group: &resource_ref.group,
+        version: &resource_ref.version,
+        kind: &resource_ref.kind,
+        plural: &plural,
+        namespace: resource_ref.namespace.as_deref(),
+        name,
+    };
+    mutate::scale_resource((*client).clone(), target, replicas)
+        .await
+        .map_err(MutationError::from)
 }
 
 /// Trigger a rollout restart by patching the restartedAt annotation.
 #[tauri::command]
 #[specta::specta]
-pub async fn restart_resource(resource_ref: ResourceRef, _state: State<'_, AppState>) -> Result<(), MutationError> {
-    // Stub: implemented in M3-03
-    let _ = resource_ref;
-    Err(MutationError::internal("not yet implemented"))
+pub async fn restart_resource(resource_ref: ResourceRef, state: State<'_, AppState>) -> Result<(), MutationError> {
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    let client = state
+        .connection
+        .get_client(&core_id)
+        .await
+        .ok_or_else(|| MutationError::internal("cluster not connected"))?;
+
+    let name = resource_ref
+        .name
+        .as_deref()
+        .ok_or_else(|| MutationError::internal("resource name required for restart"))?;
+    let plural = kide_core::discovery::kind_to_plural(&resource_ref.kind);
+
+    let target = ResourceTarget {
+        group: &resource_ref.group,
+        version: &resource_ref.version,
+        kind: &resource_ref.kind,
+        plural: &plural,
+        namespace: resource_ref.namespace.as_deref(),
+        name,
+    };
+    mutate::restart_resource((*client).clone(), target)
+        .await
+        .map_err(MutationError::from)
 }
 
 /// Mark a node as unschedulable (cordon).
 #[tauri::command]
 #[specta::specta]
-pub async fn cordon_node(resource_ref: ResourceRef, _state: State<'_, AppState>) -> Result<(), MutationError> {
-    // Stub: implemented in M3-03
-    let _ = resource_ref;
-    Err(MutationError::internal("not yet implemented"))
+pub async fn cordon_node(resource_ref: ResourceRef, state: State<'_, AppState>) -> Result<(), MutationError> {
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    let client = state
+        .connection
+        .get_client(&core_id)
+        .await
+        .ok_or_else(|| MutationError::internal("cluster not connected"))?;
+
+    let name = resource_ref
+        .name
+        .as_deref()
+        .ok_or_else(|| MutationError::internal("node name required for cordon"))?;
+    mutate::cordon_node((*client).clone(), name)
+        .await
+        .map_err(MutationError::from)
 }
 
 /// Mark a node as schedulable again (uncordon).
 #[tauri::command]
 #[specta::specta]
-pub async fn uncordon_node(resource_ref: ResourceRef, _state: State<'_, AppState>) -> Result<(), MutationError> {
-    // Stub: implemented in M3-03
-    let _ = resource_ref;
-    Err(MutationError::internal("not yet implemented"))
+pub async fn uncordon_node(resource_ref: ResourceRef, state: State<'_, AppState>) -> Result<(), MutationError> {
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    let client = state
+        .connection
+        .get_client(&core_id)
+        .await
+        .ok_or_else(|| MutationError::internal("cluster not connected"))?;
+
+    let name = resource_ref
+        .name
+        .as_deref()
+        .ok_or_else(|| MutationError::internal("node name required for uncordon"))?;
+    mutate::uncordon_node((*client).clone(), name)
+        .await
+        .map_err(MutationError::from)
 }
