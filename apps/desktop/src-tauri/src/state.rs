@@ -50,10 +50,11 @@ impl WatchManager {
 
 // ── Session manager ───────────────────────────────────────────────────────────
 
-/// A running session's handles: one or more tasks plus an optional stdin pipe.
+/// A running session's handles: one or more tasks plus optional stdin/resize pipes.
 pub struct SessionHandle {
     pub tasks: Vec<tokio::task::JoinHandle<()>>,
     pub stdin: Option<mpsc::Sender<Vec<u8>>>,
+    pub resize: Option<mpsc::Sender<(u16, u16)>>,
 }
 
 /// Tracks active streaming sessions (log streams, exec, PTY) keyed by SessionId.
@@ -80,16 +81,23 @@ impl SessionManager {
         }
     }
 
-    pub async fn exists(&self, id: &SessionId) -> bool {
-        self.sessions.lock().await.contains_key(&id.0)
-    }
-
     pub async fn write_stdin(&self, id: &SessionId, data: Vec<u8>) -> Result<(), String> {
         let guard = self.sessions.lock().await;
         match guard.get(&id.0) {
             Some(h) => match &h.stdin {
                 Some(tx) => tx.send(data).await.map_err(|e| e.to_string()),
                 None => Err("session has no stdin".into()),
+            },
+            None => Err(format!("session not found: {}", id.0)),
+        }
+    }
+
+    pub async fn send_resize(&self, id: &SessionId, cols: u16, rows: u16) -> Result<(), String> {
+        let guard = self.sessions.lock().await;
+        match guard.get(&id.0) {
+            Some(h) => match &h.resize {
+                Some(tx) => tx.send((cols, rows)).await.map_err(|e| e.to_string()),
+                None => Ok(()),
             },
             None => Err(format!("session not found: {}", id.0)),
         }
