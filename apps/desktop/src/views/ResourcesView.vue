@@ -10,7 +10,7 @@ import {
   useNavigationStore,
   useResourceFilter,
 } from '../features/navigation';
-import type { ResourceObject } from '../api/resource';
+import type { ResourceObject, ResourceRef } from '../api/resource';
 
 const { t } = useI18n();
 const resourceStore = useResourceStore();
@@ -36,6 +36,20 @@ const filteredRows = useResourceFilter(
 
 onMounted(() => {
   resourceStore.loadKinds(CLUSTER_ID);
+});
+
+const selectedResourceRef = computed<ResourceRef | null>(() => {
+  const res = resourceStore.selectedResource;
+  const kind = resourceStore.selectedKind;
+  if (!res || !kind) return null;
+  return {
+    clusterId: CLUSTER_ID,
+    group: kind.group,
+    version: kind.version,
+    kind: kind.kind,
+    namespace: res.namespace ?? null,
+    name: res.name,
+  };
 });
 
 function handleRowClick(row: ResourceObject) {
@@ -87,9 +101,11 @@ function handleRowClick(row: ResourceObject) {
         />
       </div>
       <ResourceDetailPanel
-        v-if="resourceStore.selectedResource"
+        v-if="resourceStore.selectedResource && selectedResourceRef"
         :resource="resourceStore.selectedResource"
+        :resource-ref="selectedResourceRef"
         @close="resourceStore.selectResource(null)"
+        @deleted="resourceStore.selectResource(null)"
       />
     </div>
   </div>
