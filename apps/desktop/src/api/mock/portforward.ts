@@ -13,7 +13,7 @@ const _sessions = new Map<string, PortForwardInfo>();
 
 export function startPortForward(params: PortForwardParams): Promise<PortForwardId> {
   const id = newId();
-  _sessions.set(id, { id, params, status: { type: 'active' } });
+  _sessions.set(id, { id, params, status: 'active' });
   return Promise.resolve(id);
 }
 
