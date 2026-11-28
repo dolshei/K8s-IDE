@@ -182,6 +182,11 @@ export default {
       close: '닫기',
       labels: '레이블',
       noLabel: '레이블 없음',
+      tabOverview: '개요',
+      tabEdit: 'YAML 편집',
+      apply: '미리보기 & 적용',
+      delete: '삭제',
+      applying: '적용 중…',
     },
   },
 };

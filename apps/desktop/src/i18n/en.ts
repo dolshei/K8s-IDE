@@ -182,6 +182,11 @@ export default {
       close: 'Close',
       labels: 'Labels',
       noLabel: 'No labels',
+      tabOverview: 'Overview',
+      tabEdit: 'Edit YAML',
+      apply: 'Preview & Apply',
+      delete: 'Delete',
+      applying: 'Applying…',
     },
   },
 };

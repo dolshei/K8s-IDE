@@ -1,25 +1,39 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { ResourceObject } from '../../api/resource';
+import { stringify } from 'yaml';
+import type { ResourceObject, ResourceRef } from '../../api/resource';
+import { deleteResources } from '../../api/mutate';
+import { useApplyFlow } from '../../features/mutations/useApplyFlow';
+import { YamlEditor } from '../../features/editor';
+import {
+  ConfirmApplyDialog,
+  ConfirmDeleteDialog,
+} from '../../features/mutations';
+import type { PropagationPolicy } from '../../api/mutate';
 
 const props = defineProps<{
   resource: ResourceObject;
+  resourceRef: ResourceRef;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  applied: [];
+  deleted: [];
 }>();
 
 const { t } = useI18n();
 
-const formatted = computed(() => {
-  try {
-    return JSON.stringify(JSON.parse(props.resource.rawJson), null, 2);
-  } catch {
-    return props.resource.rawJson;
-  }
-});
+type Tab = 'overview' | 'edit';
+const activeTab = ref<Tab>('overview');
+
+const yamlContent = ref('');
+const deleteVisible = ref(false);
+const deleteLoading = ref(false);
+const deleteError = ref<string | null>(null);
+
+const applyFlow = useApplyFlow();
 
 const ageLabel = computed(() => {
   if (!props.resource.creationTimestamp) return '—';
@@ -32,6 +46,54 @@ const ageLabel = computed(() => {
   if (h < 24) return `${h}h`;
   return `${Math.floor(h / 24)}d`;
 });
+
+const formatted = computed(() => {
+  try {
+    return JSON.stringify(JSON.parse(props.resource.rawJson), null, 2);
+  } catch {
+    return props.resource.rawJson;
+  }
+});
+
+function initYaml() {
+  try {
+    const obj = JSON.parse(props.resource.rawJson);
+    yamlContent.value = stringify(obj);
+  } catch {
+    yamlContent.value = props.resource.rawJson;
+  }
+}
+
+watch(() => props.resource, () => {
+  initYaml();
+  activeTab.value = 'overview';
+}, { immediate: true });
+
+watch(() => applyFlow.succeeded.value, (v) => {
+  if (v) emit('applied');
+});
+
+async function handleApply() {
+  await applyFlow.preview(props.resourceRef, yamlContent.value);
+}
+
+async function handleDelete() {
+  deleteVisible.value = true;
+}
+
+async function confirmDelete(policy: PropagationPolicy) {
+  deleteLoading.value = true;
+  deleteError.value = null;
+  try {
+    await deleteResources([props.resourceRef], policy);
+    deleteVisible.value = false;
+    emit('deleted');
+  } catch (e) {
+    deleteError.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    deleteLoading.value = false;
+  }
+}
 </script>
 
 <template>
@@ -63,29 +125,100 @@ const ageLabel = computed(() => {
           <dd>{{ ageLabel }}</dd>
         </div>
       </dl>
-      <div
-        v-if="resource.labels.length"
-        class="detail-labels"
-      >
-        <span
-          v-for="lbl in resource.labels"
-          :key="lbl.key"
-          class="detail-label-chip"
-        >{{ lbl.key }}={{ lbl.value }}</span>
+
+      <div class="detail-tabs">
+        <button
+          :class="['tab-btn', { 'tab-btn--active': activeTab === 'overview' }]"
+          @click="activeTab = 'overview'"
+        >
+          {{ t('resource.detail.tabOverview') }}
+        </button>
+        <button
+          :class="['tab-btn', { 'tab-btn--active': activeTab === 'edit' }]"
+          @click="activeTab = 'edit'"
+        >
+          {{ t('resource.detail.tabEdit') }}
+        </button>
       </div>
-      <p
-        v-else
-        class="detail-no-labels"
-      >
-        {{ t('resource.detail.noLabel') }}
-      </p>
     </header>
-    <div class="detail-body">
+
+    <!-- Overview tab -->
+    <div v-if="activeTab === 'overview'" class="detail-body">
+      <div class="detail-labels-section">
+        <div
+          v-if="resource.labels.length"
+          class="detail-labels"
+        >
+          <span
+            v-for="lbl in resource.labels"
+            :key="lbl.key"
+            class="detail-label-chip"
+          >{{ lbl.key }}={{ lbl.value }}</span>
+        </div>
+        <p
+          v-else
+          class="detail-no-labels"
+        >
+          {{ t('resource.detail.noLabel') }}
+        </p>
+      </div>
       <pre
         class="detail-json"
         tabindex="0"
       >{{ formatted }}</pre>
     </div>
+
+    <!-- Edit tab -->
+    <div v-else class="detail-body detail-body--edit">
+      <div v-if="applyFlow.error.value" class="detail-error" role="alert">
+        {{ applyFlow.error.value }}
+      </div>
+      <div v-if="deleteError" class="detail-error" role="alert">
+        {{ deleteError }}
+      </div>
+
+      <YamlEditor
+        v-model="yamlContent"
+        min-height="300px"
+        class="detail-yaml-editor"
+      />
+
+      <div class="detail-actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="applyFlow.previewing.value || applyFlow.applying.value"
+          @click="handleApply"
+        >
+          {{ applyFlow.previewing.value ? t('resource.detail.applying') : t('resource.detail.apply') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          :disabled="deleteLoading"
+          @click="handleDelete"
+        >
+          {{ t('resource.detail.delete') }}
+        </button>
+      </div>
+    </div>
+
+    <ConfirmApplyDialog
+      :visible="applyFlow.dialogVisible.value"
+      :entries="applyFlow.entries.value"
+      :has-conflict="applyFlow.hasConflict.value"
+      :loading="applyFlow.applying.value"
+      @confirm="applyFlow.confirm"
+      @cancel="applyFlow.cancel"
+    />
+
+    <ConfirmDeleteDialog
+      :visible="deleteVisible"
+      :resource-names="[resource.name]"
+      :loading="deleteLoading"
+      @confirm="confirmDelete"
+      @cancel="deleteVisible = false"
+    />
   </aside>
 </template>
 
@@ -104,7 +237,7 @@ const ageLabel = computed(() => {
 }
 
 .detail-header {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4) 0;
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
 }
@@ -168,6 +301,43 @@ const ageLabel = computed(() => {
   margin: 0;
 }
 
+.detail-tabs {
+  display: flex;
+  gap: 0;
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 0 var(--space-4);
+}
+
+.tab-btn {
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-family);
+  transition: color 0.15s;
+}
+
+.tab-btn:hover {
+  color: var(--color-text-primary);
+}
+
+.tab-btn--active {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+
+.tab-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.detail-labels-section {
+  margin-bottom: var(--space-3);
+}
+
 .detail-labels {
   display: flex;
   flex-wrap: wrap;
@@ -197,6 +367,12 @@ const ageLabel = computed(() => {
   padding: var(--space-3) var(--space-4);
 }
 
+.detail-body--edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .detail-json {
   margin: 0;
   font-family: var(--font-family-mono, monospace);
@@ -206,5 +382,59 @@ const ageLabel = computed(() => {
   white-space: pre;
   tab-size: 2;
   outline: none;
+}
+
+.detail-yaml-editor {
+  flex: 1;
+  min-height: 300px;
+}
+
+.detail-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.detail-error {
+  background: var(--p-red-50, #fff5f5);
+  color: var(--p-red-700, #b91c1c);
+  border: 1px solid var(--p-red-200, #fecaca);
+  border-radius: 4px;
+  padding: 0.4rem 0.75rem;
+  font-size: var(--font-size-sm);
+}
+
+.btn {
+  padding: 0.4rem 1rem;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  font-family: var(--font-family);
+  transition: opacity 0.15s;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--color-accent, #2563eb);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.btn-danger {
+  background: var(--p-red-500, #ef4444);
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  opacity: 0.88;
 }
 </style>
