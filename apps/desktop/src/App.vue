@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterView, RouterLink } from 'vue-router';
 
 const { t } = useI18n();
 
 import { useSettingsStore } from './stores/settings';
+import { useClusterStore } from './stores/cluster';
+import { clusterApi } from './api';
+import type { ClusterStatusChanged } from './api/cluster';
+import type { Event } from '@tauri-apps/api/event';
 
 const navItems = [
   { to: '/clusters', label: 'nav.clusters', icon: '⬡' },
@@ -15,6 +20,21 @@ const navItems = [
 ] as const;
 
 useSettingsStore();
+
+const clusterStore = useClusterStore();
+let unlistenStatus: (() => void) | null = null;
+
+onMounted(async () => {
+  unlistenStatus = await clusterApi.clusterEvents.statusChanged.listen(
+    (event: Event<ClusterStatusChanged>) => {
+      clusterStore.handleStatusChanged(event.payload.id, event.payload.status);
+    },
+  );
+});
+
+onUnmounted(() => {
+  if (unlistenStatus) unlistenStatus();
+});
 </script>
 
 <template>
