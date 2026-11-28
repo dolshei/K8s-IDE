@@ -1,17 +1,19 @@
 //! Shared Tauri managed state — one instance for the app lifetime.
 
 use std::collections::HashMap;
-use tokio::sync::Mutex;
+use tokio::sync::{mpsc, Mutex};
 
 use kide_core::connection::ConnectionManager;
 use kide_store::cluster_repo::ClusterRepository;
 
 use crate::ipc::resource::{ResourceObject, SubscriptionId};
+use crate::ipc::terminal::SessionId;
 
 pub struct AppState {
     pub repo: ClusterRepository,
     pub connection: ConnectionManager,
     pub watch_manager: WatchManager,
+    pub session_manager: SessionManager,
 }
 
 // ── Watch manager ─────────────────────────────────────────────────────────────
@@ -43,5 +45,53 @@ impl WatchManager {
 
     pub async fn get_object(&self, uid: &str) -> Option<ResourceObject> {
         self.cache.lock().await.get(uid).cloned()
+    }
+}
+
+// ── Session manager ───────────────────────────────────────────────────────────
+
+/// A running session's handles: one or more tasks plus an optional stdin pipe.
+pub struct SessionHandle {
+    pub tasks: Vec<tokio::task::JoinHandle<()>>,
+    pub stdin: Option<mpsc::Sender<Vec<u8>>>,
+}
+
+/// Tracks active streaming sessions (log streams, exec, PTY) keyed by SessionId.
+pub struct SessionManager {
+    sessions: Mutex<HashMap<String, SessionHandle>>,
+}
+
+impl SessionManager {
+    pub fn new() -> Self {
+        Self {
+            sessions: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub async fn insert(&self, id: SessionId, handle: SessionHandle) {
+        self.sessions.lock().await.insert(id.0, handle);
+    }
+
+    pub async fn remove(&self, id: &SessionId) {
+        if let Some(handle) = self.sessions.lock().await.remove(&id.0) {
+            for task in handle.tasks {
+                task.abort();
+            }
+        }
+    }
+
+    pub async fn exists(&self, id: &SessionId) -> bool {
+        self.sessions.lock().await.contains_key(&id.0)
+    }
+
+    pub async fn write_stdin(&self, id: &SessionId, data: Vec<u8>) -> Result<(), String> {
+        let guard = self.sessions.lock().await;
+        match guard.get(&id.0) {
+            Some(h) => match &h.stdin {
+                Some(tx) => tx.send(data).await.map_err(|e| e.to_string()),
+                None => Err("session has no stdin".into()),
+            },
+            None => Err(format!("session not found: {}", id.0)),
+        }
     }
 }

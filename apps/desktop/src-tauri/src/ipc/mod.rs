@@ -1,6 +1,7 @@
 pub mod cluster;
 pub mod mutate;
 pub mod resource;
+pub mod terminal;
 
 use tauri_specta::{collect_commands, collect_events, Builder};
 
@@ -28,6 +29,13 @@ pub fn builder() -> Builder<tauri::Wry> {
             mutate::restart_resource,
             mutate::cordon_node,
             mutate::uncordon_node,
+            terminal::stream_logs,
+            terminal::stop_stream,
+            terminal::open_exec,
+            terminal::open_local_shell,
+            terminal::write_stdin,
+            terminal::resize_session,
+            terminal::close_session,
         ])
         .events(collect_events![cluster::ClusterStatusChanged, resource::ResourceEvent,])
 }

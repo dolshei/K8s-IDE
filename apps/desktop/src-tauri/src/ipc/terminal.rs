@@ -1,0 +1,272 @@
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{ipc::Channel, State};
+use uuid::Uuid;
+
+use crate::state::AppState;
+
+// ── Identifiers ───────────────────────────────────────────────────────────────
+
+/// Opaque identifier for a streaming session (log, exec, or PTY).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[serde(transparent)]
+pub struct SessionId(pub String);
+
+impl SessionId {
+    pub fn new() -> Self {
+        SessionId(Uuid::new_v4().to_string())
+    }
+}
+
+// ── Parameters ────────────────────────────────────────────────────────────────
+
+/// Parameters for `stream_logs`.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamLogsParams {
+    pub follow: bool,
+    pub since_seconds: Option<i32>,
+    pub tail_lines: Option<i32>,
+    pub previous: bool,
+    pub timestamps: bool,
+}
+
+// ── Channel payloads ──────────────────────────────────────────────────────────
+
+/// A batch of log lines emitted through the log-stream channel.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LogPayload {
+    pub lines: Vec<String>,
+}
+
+/// Terminal output emitted through the exec / PTY channel.
+/// `data` is UTF-8 encoded (non-printable bytes are replaced with `?`).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalOutput {
+    pub data: String,
+}
+
+// ── Error ─────────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(tag = "code", rename_all = "PascalCase")]
+pub enum SessionError {
+    NotFound { message: String },
+    Internal { message: String },
+}
+
+impl SessionError {
+    fn not_found(id: &str) -> Self {
+        SessionError::NotFound {
+            message: format!("session not found: {id}"),
+        }
+    }
+}
+
+// ── Commands ──────────────────────────────────────────────────────────────────
+
+/// Start streaming logs from a container. Returns a `SessionId` to manage the stream.
+#[tauri::command]
+#[specta::specta]
+pub async fn stream_logs(
+    state: State<'_, AppState>,
+    cluster_id: String,
+    namespace: Option<String>,
+    pod_name: String,
+    container: String,
+    _params: StreamLogsParams,
+    channel: Channel<LogPayload>,
+) -> Result<SessionId, SessionError> {
+    let id = SessionId::new();
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(256);
+    let ch_clone = channel;
+    let batch_task = tokio::spawn(async move {
+        let mut batch: Vec<String> = Vec::with_capacity(50);
+        loop {
+            tokio::select! {
+                Some(line) = rx.recv() => {
+                    batch.push(line);
+                    if batch.len() >= 500
+                        && ch_clone.send(LogPayload { lines: std::mem::take(&mut batch) }).is_err()
+                    {
+                        break;
+                    }
+                }
+                _ = tokio::time::sleep(tokio::time::Duration::from_millis(50)) => {
+                    if !batch.is_empty()
+                        && ch_clone.send(LogPayload { lines: std::mem::take(&mut batch) }).is_err()
+                    {
+                        break;
+                    }
+                }
+                else => break,
+            }
+        }
+    });
+
+    let log_task = tokio::spawn(async move {
+        kide_terminal::mock::logs::run_fake_log_stream(tx).await;
+    });
+
+    state
+        .session_manager
+        .insert(
+            id.clone(),
+            crate::state::SessionHandle {
+                tasks: vec![batch_task, log_task],
+                stdin: None,
+            },
+        )
+        .await;
+
+    tracing::debug!(
+        session_id = %id.0,
+        cluster = %cluster_id,
+        namespace = ?namespace,
+        pod = %pod_name,
+        container = %container,
+        "log stream started (mock)"
+    );
+    Ok(id)
+}
+
+/// Stop an active log stream.
+#[tauri::command]
+#[specta::specta]
+pub async fn stop_stream(state: State<'_, AppState>, session_id: SessionId) -> Result<(), SessionError> {
+    state.session_manager.remove(&session_id).await;
+    Ok(())
+}
+
+/// Open an exec session on a pod container. Returns a `SessionId`.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_exec(
+    state: State<'_, AppState>,
+    cluster_id: String,
+    _namespace: String,
+    pod_name: String,
+    container: String,
+    command: Vec<String>,
+    channel: Channel<TerminalOutput>,
+) -> Result<SessionId, SessionError> {
+    let id = SessionId::new();
+    let (stdin_tx, stdin_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
+    let (stdout_tx, mut stdout_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(64);
+
+    let relay_task = tokio::spawn(async move {
+        while let Some(bytes) = stdout_rx.recv().await {
+            let data = String::from_utf8_lossy(&bytes).into_owned();
+            if channel.send(TerminalOutput { data }).is_err() {
+                break;
+            }
+        }
+    });
+    let shell_task = tokio::spawn(async move {
+        kide_terminal::mock::exec::run_echo_shell(stdin_rx, stdout_tx).await;
+    });
+
+    tracing::debug!(
+        session_id = %id.0,
+        cluster = %cluster_id,
+        pod = %pod_name,
+        container = %container,
+        cmd = ?command,
+        "exec session opened (mock)"
+    );
+
+    state
+        .session_manager
+        .insert(
+            id.clone(),
+            crate::state::SessionHandle {
+                tasks: vec![relay_task, shell_task],
+                stdin: Some(stdin_tx),
+            },
+        )
+        .await;
+
+    Ok(id)
+}
+
+/// Open a local PTY shell, optionally injecting the cluster kubeconfig as KUBECONFIG.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_local_shell(
+    state: State<'_, AppState>,
+    cluster_id: Option<String>,
+    channel: Channel<TerminalOutput>,
+) -> Result<SessionId, SessionError> {
+    let id = SessionId::new();
+    let (stdin_tx, stdin_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
+    let (stdout_tx, mut stdout_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(64);
+
+    let relay_task = tokio::spawn(async move {
+        while let Some(bytes) = stdout_rx.recv().await {
+            let data = String::from_utf8_lossy(&bytes).into_owned();
+            if channel.send(TerminalOutput { data }).is_err() {
+                break;
+            }
+        }
+    });
+    let shell_task = tokio::spawn(async move {
+        kide_terminal::mock::exec::run_echo_shell(stdin_rx, stdout_tx).await;
+    });
+
+    tracing::debug!(
+        session_id = %id.0,
+        cluster_id = ?cluster_id,
+        "local PTY shell opened (mock)"
+    );
+
+    state
+        .session_manager
+        .insert(
+            id.clone(),
+            crate::state::SessionHandle {
+                tasks: vec![relay_task, shell_task],
+                stdin: Some(stdin_tx),
+            },
+        )
+        .await;
+
+    Ok(id)
+}
+
+/// Send bytes to an exec or PTY session's stdin.
+#[tauri::command]
+#[specta::specta]
+pub async fn write_stdin(state: State<'_, AppState>, session_id: SessionId, data: Vec<u8>) -> Result<(), SessionError> {
+    state
+        .session_manager
+        .write_stdin(&session_id, data)
+        .await
+        .map_err(|e| SessionError::Internal { message: e })
+}
+
+/// Notify a session of a terminal resize.
+#[tauri::command]
+#[specta::specta]
+pub async fn resize_session(
+    state: State<'_, AppState>,
+    session_id: SessionId,
+    cols: u16,
+    rows: u16,
+) -> Result<(), SessionError> {
+    // Resize is a no-op in mock; real implementation forwards to PTY / kube exec.
+    tracing::debug!(session_id = %session_id.0, cols, rows, "resize (mock no-op)");
+    if !state.session_manager.exists(&session_id).await {
+        return Err(SessionError::not_found(&session_id.0));
+    }
+    Ok(())
+}
+
+/// Close any kind of session (stream, exec, or PTY).
+#[tauri::command]
+#[specta::specta]
+pub async fn close_session(state: State<'_, AppState>, session_id: SessionId) -> Result<(), SessionError> {
+    state.session_manager.remove(&session_id).await;
+    Ok(())
+}
