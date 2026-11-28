@@ -1,4 +1,4 @@
-# Mutation Contract — M3
+# 변경(Mutation) 계약 — M3
 
 이 문서는 M3에서 추가된 리소스 변경 IPC 명령과 타입을 정의한다.
 모든 명령은 `apps/desktop/src-tauri/src/ipc/mutate.rs`에 등록되며
@@ -32,7 +32,7 @@ TypeScript 바인딩은 `packages/bindings/src/bindings.ts`에 자동 생성된�
 ### `DiffEntry`
 ```typescript
 {
-  path: string;        // JSONPath-style (e.g. ".spec.replicas")
+  path: string;        // JSONPath 형식 (예: ".spec.replicas")
   before: string | null; // null = 추가된 필드
   after:  string | null; // null = 삭제된 필드
 }

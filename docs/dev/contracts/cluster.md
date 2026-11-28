@@ -1,4 +1,4 @@
-# Cluster IPC 계약 (M1)
+# 클러스터 IPC 계약 (M1)
 
 ## 개요
 
@@ -124,7 +124,7 @@ const unlisten = await events.clusterStatusChanged.listen((event) => {
   // status.type === "Connected" | "Disconnected" | "Connecting" | "Error"
 });
 
-// cleanup
+// 구독 해제
 unlisten();
 ```
 
