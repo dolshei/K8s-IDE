@@ -5,6 +5,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use kide_core::kubeconfig::ClusterId;
+use kide_core::logs::{stream_container_logs, LogStreamParams};
 use kide_terminal::exec::attach_exec;
 
 use crate::state::AppState;
@@ -80,22 +81,60 @@ pub async fn stream_logs(
     namespace: Option<String>,
     pod_name: String,
     container: String,
-    _params: StreamLogsParams,
+    params: StreamLogsParams,
     channel: Channel<LogPayload>,
 ) -> Result<SessionId, SessionError> {
+    let ns = namespace.unwrap_or_else(|| "default".to_string());
+    let client = state
+        .connection
+        .get_client(&ClusterId(cluster_id.clone()))
+        .await
+        .ok_or_else(|| SessionError::Internal {
+            message: format!("cluster not connected: {cluster_id}"),
+        })?;
+
     let id = SessionId::new();
-    let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(256);
+    let (line_tx, mut line_rx) = tokio::sync::mpsc::channel::<String>(512);
+    let cancel = CancellationToken::new();
+    let cancel_child = cancel.child_token();
+
+    let log_params = LogStreamParams {
+        follow: params.follow,
+        since_seconds: params.since_seconds,
+        tail_lines: params.tail_lines,
+        previous: params.previous,
+        timestamps: params.timestamps,
+    };
+
+    let pod = pod_name.clone();
+    let cont = container.clone();
+    let log_task = tokio::spawn(async move {
+        if let Err(e) = stream_container_logs(client, &ns, &pod, &cont, log_params, line_tx, cancel_child).await {
+            tracing::warn!(error = %e, "log stream ended with error");
+        }
+    });
+
     let ch_clone = channel;
     let batch_task = tokio::spawn(async move {
         let mut batch: Vec<String> = Vec::with_capacity(50);
         loop {
             tokio::select! {
-                Some(line) = rx.recv() => {
-                    batch.push(line);
-                    if batch.len() >= 500
-                        && ch_clone.send(LogPayload { lines: std::mem::take(&mut batch) }).is_err()
-                    {
-                        break;
+                item = line_rx.recv() => {
+                    match item {
+                        None => {
+                            if !batch.is_empty() {
+                                let _ = ch_clone.send(LogPayload { lines: std::mem::take(&mut batch) });
+                            }
+                            break;
+                        }
+                        Some(line) => {
+                            batch.push(line);
+                            if batch.len() >= 500
+                                && ch_clone.send(LogPayload { lines: std::mem::take(&mut batch) }).is_err()
+                            {
+                                break;
+                            }
+                        }
                     }
                 }
                 _ = tokio::time::sleep(tokio::time::Duration::from_millis(50)) => {
@@ -105,13 +144,9 @@ pub async fn stream_logs(
                         break;
                     }
                 }
-                else => break,
             }
         }
-    });
-
-    let log_task = tokio::spawn(async move {
-        kide_terminal::mock::logs::run_fake_log_stream(tx).await;
+        cancel.cancel();
     });
 
     state
@@ -119,7 +154,7 @@ pub async fn stream_logs(
         .insert(
             id.clone(),
             crate::state::SessionHandle {
-                tasks: vec![batch_task, log_task],
+                tasks: vec![log_task, batch_task],
                 stdin: None,
                 resize: None,
             },
@@ -129,10 +164,9 @@ pub async fn stream_logs(
     tracing::debug!(
         session_id = %id.0,
         cluster = %cluster_id,
-        namespace = ?namespace,
         pod = %pod_name,
         container = %container,
-        "log stream started (mock)"
+        "log stream started"
     );
     Ok(id)
 }
