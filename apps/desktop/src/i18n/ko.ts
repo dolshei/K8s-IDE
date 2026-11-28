@@ -189,4 +189,12 @@ export default {
       applying: '적용 중…',
     },
   },
+  terminal: {
+    panelLabel: '터미널',
+    newTab: '새 탭',
+    shell: '셸',
+    close: '닫기',
+    resize: '패널 크기 조절',
+    empty: '터미널이 없습니다',
+  },
 };

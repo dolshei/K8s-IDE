@@ -189,4 +189,12 @@ export default {
       applying: 'Applying…',
     },
   },
+  terminal: {
+    panelLabel: 'Terminal',
+    newTab: 'New Tab',
+    shell: 'Shell',
+    close: 'Close',
+    resize: 'Resize panel',
+    empty: 'No terminal open',
+  },
 };

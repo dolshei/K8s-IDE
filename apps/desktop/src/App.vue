@@ -7,6 +7,7 @@ import {
   CommandPalette,
   KeyboardHelp,
 } from './features/navigation';
+import TerminalPanel from './features/terminal/TerminalPanel.vue';
 import type { PaletteItem } from './features/navigation';
 
 const { t } = useI18n();
@@ -97,9 +98,12 @@ onUnmounted(() => {
         </RouterLink>
       </div>
     </nav>
-    <main class="main-area">
-      <RouterView />
-    </main>
+    <div class="main-area">
+      <main class="main-content">
+        <RouterView />
+      </main>
+      <TerminalPanel />
+    </div>
     <CommandPalette :items="paletteItems" />
     <KeyboardHelp />
   </div>
@@ -219,7 +223,15 @@ body,
 
 .main-area {
   flex: 1;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   background: var(--color-bg-base);
+}
+
+.main-content {
+  flex: 1;
+  overflow: auto;
 }
 </style>
