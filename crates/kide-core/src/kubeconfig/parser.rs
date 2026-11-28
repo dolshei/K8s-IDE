@@ -39,6 +39,8 @@ pub enum KubeconfigError {
         #[source]
         source: Box<KubeError>,
     },
+    #[error("kubeconfig YAML error: {0}")]
+    Yaml(#[from] serde_yaml::Error),
     #[error("file watch error: {0}")]
     Watch(#[from] notify::Error),
 }
@@ -98,6 +100,61 @@ pub fn parse_file(path: &Path) -> Result<Vec<KubeContext>, KubeconfigError> {
     }
 
     Ok(out)
+}
+
+/// A single context ready to be persisted, with auth kind already resolved.
+#[derive(Debug, Clone)]
+pub struct ImportEntry {
+    pub cluster_id: ClusterId,
+    pub context_name: String,
+    pub server_url: String,
+    pub auth_kind: crate::auth::AuthKind,
+    pub source_path: PathBuf,
+}
+
+/// Parse a kubeconfig file and return all importable context entries.
+pub fn import_from_path(path: &Path) -> Result<Vec<ImportEntry>, KubeconfigError> {
+    let kubeconfig = Kubeconfig::read_from(path).map_err(|source| KubeconfigError::Parse {
+        path: path.to_owned(),
+        source: Box::new(source),
+    })?;
+    Ok(extract_entries(&kubeconfig, path))
+}
+
+/// Parse kubeconfig YAML text and return all importable context entries.
+///
+/// `source_path` is recorded as the origin (may be a placeholder path).
+pub fn import_from_yaml(yaml: &str, source_path: &Path) -> Result<Vec<ImportEntry>, KubeconfigError> {
+    let kubeconfig: Kubeconfig = serde_yaml::from_str(yaml)?;
+    Ok(extract_entries(&kubeconfig, source_path))
+}
+
+fn extract_entries(kubeconfig: &Kubeconfig, source_path: &Path) -> Vec<ImportEntry> {
+    let mut out = Vec::new();
+    for named_ctx in &kubeconfig.contexts {
+        let ctx = match &named_ctx.context {
+            Some(c) => c,
+            None => continue,
+        };
+        let server = kubeconfig
+            .clusters
+            .iter()
+            .find(|nc| nc.name == ctx.cluster)
+            .and_then(|nc| nc.cluster.as_ref())
+            .and_then(|c| c.server.as_deref());
+        let Some(server_url) = server else { continue };
+
+        let user_name = ctx.user.as_deref().unwrap_or("");
+        let auth_kind = crate::auth::detect_auth_kind_for_user(kubeconfig, user_name);
+        out.push(ImportEntry {
+            cluster_id: cluster_id(server_url, &named_ctx.name),
+            context_name: named_ctx.name.clone(),
+            server_url: server_url.to_owned(),
+            auth_kind,
+            source_path: source_path.to_owned(),
+        });
+    }
+    out
 }
 
 #[cfg(test)]

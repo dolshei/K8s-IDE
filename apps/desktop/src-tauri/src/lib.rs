@@ -1,5 +1,12 @@
 pub mod commands;
 mod ipc;
+mod state;
+
+use ipc::cluster::{ClusterId, ClusterStatusChanged, ConnectionStatus};
+use kide_core::connection::ConnectionStatus as CoreStatus;
+use state::AppState;
+use tauri::{Emitter, Manager};
+use tauri_specta::Event;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -9,6 +16,48 @@ pub fn run() {
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             ipc.mount_events(app);
+
+            // Initialise DB and connection manager synchronously.
+            let app_state = tauri::async_runtime::block_on(async {
+                let db_path = kide_store::db::default_db_path();
+                let pool = kide_store::db::open(&db_path).await?;
+                let repo = kide_store::cluster_repo::ClusterRepository::new(pool);
+                Ok::<AppState, kide_store::cluster_repo::StoreError>(AppState {
+                    repo,
+                    connection: kide_core::connection::ConnectionManager::new(),
+                })
+            })?;
+
+            // Relay connection-manager status events to the frontend.
+            let mut rx = app_state.connection.subscribe();
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    match rx.recv().await {
+                        Ok(event) => {
+                            let status = match event.status {
+                                CoreStatus::Disconnected => ConnectionStatus::Disconnected,
+                                CoreStatus::Connecting => ConnectionStatus::Connecting,
+                                CoreStatus::Connected { version } => ConnectionStatus::Connected { version },
+                                CoreStatus::Error { code, message } => ConnectionStatus::Error { code, message },
+                            };
+                            let payload = ClusterStatusChanged {
+                                id: ClusterId(event.cluster_id.0),
+                                status,
+                            };
+                            if let Err(e) = handle.emit(ClusterStatusChanged::NAME, &payload) {
+                                tracing::warn!("failed to emit cluster-status-changed: {e}");
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                            tracing::warn!("status event receiver lagged by {n}");
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+            });
+
+            app.manage(app_state);
             Ok(())
         })
         .run(tauri::generate_context!())
