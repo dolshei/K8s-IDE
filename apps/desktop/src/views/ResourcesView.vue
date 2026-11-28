@@ -3,6 +3,7 @@ import { onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useResourceStore } from '../stores/resources';
 import ResourceTable from '../components/resource/ResourceTable.vue';
+import ResourceDetailPanel from '../components/resource/ResourceDetailPanel.vue';
 import type { ResourceObject } from '../api/resource';
 
 const { t } = useI18n();
@@ -13,8 +14,7 @@ onMounted(() => {
 });
 
 function handleRowClick(row: ResourceObject) {
-  // M2-05 will open the detail panel
-  void row;
+  resourceStore.selectResource(row);
 }
 </script>
 
@@ -47,12 +47,19 @@ function handleRowClick(row: ResourceObject) {
       </select>
     </div>
 
-    <div class="resources-table-area">
-      <ResourceTable
-        :kind="resourceStore.selectedKind"
-        :rows="resourceStore.rows"
-        :loading="resourceStore.loadState === 'loading'"
-        @row-click="handleRowClick"
+    <div class="resources-content">
+      <div class="resources-table-area">
+        <ResourceTable
+          :kind="resourceStore.selectedKind"
+          :rows="resourceStore.rows"
+          :loading="resourceStore.loadState === 'loading'"
+          @row-click="handleRowClick"
+        />
+      </div>
+      <ResourceDetailPanel
+        v-if="resourceStore.selectedResource"
+        :resource="resourceStore.selectedResource"
+        @close="resourceStore.selectResource(null)"
       />
     </div>
   </div>
@@ -99,8 +106,15 @@ function handleRowClick(row: ResourceObject) {
   border-color: var(--color-accent);
 }
 
+.resources-content {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
 .resources-table-area {
   flex: 1;
   overflow: hidden;
+  min-width: 0;
 }
 </style>
