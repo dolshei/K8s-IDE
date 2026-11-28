@@ -1,7 +1,7 @@
 //! JSON diff between live state and proposed dry-run result.
 
-use std::collections::HashMap;
 use serde_json::Value;
+use std::collections::HashMap;
 
 /// A single field change.
 #[derive(Debug, Clone)]
@@ -23,9 +23,7 @@ const SKIP_PREFIXES: &[&str] = &[
 
 fn should_skip(path: &str) -> bool {
     SKIP_PREFIXES.iter().any(|prefix| {
-        path == *prefix
-            || path.starts_with(&format!("{prefix}."))
-            || path.starts_with(&format!("{prefix}["))
+        path == *prefix || path.starts_with(&format!("{prefix}.")) || path.starts_with(&format!("{prefix}["))
     })
 }
 

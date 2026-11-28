@@ -112,8 +112,7 @@ pub async fn preview_apply(
         None => Api::all_with(client.clone(), &ar),
     };
 
-    let value: Value = serde_yaml::from_str(yaml)
-        .map_err(|e| ApplyError::Internal(format!("invalid YAML: {e}")))?;
+    let value: Value = serde_yaml::from_str(yaml).map_err(|e| ApplyError::Internal(format!("invalid YAML: {e}")))?;
 
     // Fetch current live state; treat 404 as "new resource".
     let current: Option<Value> = match api.get(target.name).await {
@@ -140,8 +139,7 @@ pub async fn preview_apply(
         }
     };
 
-    let proposed: Value =
-        serde_json::to_value(&dry_obj).map_err(|e| ApplyError::Internal(e.to_string()))?;
+    let proposed: Value = serde_json::to_value(&dry_obj).map_err(|e| ApplyError::Internal(e.to_string()))?;
     let entries = compute_diff(current.as_ref(), &proposed);
 
     Ok(PreviewResult { entries, has_conflict })
@@ -161,8 +159,7 @@ pub async fn apply_resource(
         None => Api::all_with(client, &ar),
     };
 
-    let value: Value = serde_yaml::from_str(yaml)
-        .map_err(|e| ApplyError::Internal(format!("invalid YAML: {e}")))?;
+    let value: Value = serde_yaml::from_str(yaml).map_err(|e| ApplyError::Internal(format!("invalid YAML: {e}")))?;
 
     let mut params = PatchParams::apply("k8s-ide");
     if force {

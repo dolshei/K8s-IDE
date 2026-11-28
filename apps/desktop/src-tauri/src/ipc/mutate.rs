@@ -59,7 +59,10 @@ impl From<ApplyError> for MutationError {
                 message,
                 field_errors: field_errors
                     .into_iter()
-                    .map(|fe| FieldError { field: fe.field, message: fe.message })
+                    .map(|fe| FieldError {
+                        field: fe.field,
+                        message: fe.message,
+                    })
                     .collect(),
             },
             ApplyError::NotFound(message) => MutationError::NotFound { message },
@@ -155,7 +158,11 @@ pub async fn preview_apply(
         entries: result
             .entries
             .into_iter()
-            .map(|e| DiffEntry { path: e.path, before: e.before, after: e.after })
+            .map(|e| DiffEntry {
+                path: e.path,
+                before: e.before,
+                after: e.after,
+            })
             .collect(),
         has_conflict: result.has_conflict,
     })
