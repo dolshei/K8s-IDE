@@ -137,6 +137,38 @@ export default {
     noResources: 'No resources',
     loading: 'Loading…',
   },
+  mutations: {
+    confirmApply: {
+      title: 'Apply Changes',
+      cancel: 'Cancel',
+      apply: 'Apply',
+      forceApply: 'Force Apply',
+      applying: 'Applying…',
+      added: 'added',
+      modified: 'modified',
+      removed: 'removed',
+    },
+    confirmDelete: {
+      title: 'Delete Resources',
+      message: 'Delete {count} resource(s)?',
+      cancel: 'Cancel',
+      delete: 'Delete',
+      deleting: 'Deleting…',
+    },
+    diff: {
+      noChanges: 'No changes',
+      conflictWarning: 'Field ownership conflicts detected. Use "Force Apply" to take ownership of conflicting fields.',
+      colChange: 'Change',
+      colPath: 'Path',
+      colBefore: 'Before',
+      colAfter: 'After',
+      kind: {
+        added: 'added',
+        modified: 'modified',
+        removed: 'removed',
+      },
+    },
+  },
   resource: {
     title: 'Resources',
     selectKind: 'Select resource kind',

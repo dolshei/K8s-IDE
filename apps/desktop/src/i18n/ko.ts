@@ -137,6 +137,38 @@ export default {
     noResources: '리소스 없음',
     loading: '불러오는 중…',
   },
+  mutations: {
+    confirmApply: {
+      title: '변경 사항 적용',
+      cancel: '취소',
+      apply: '적용',
+      forceApply: '강제 적용',
+      applying: '적용 중…',
+      added: '추가됨',
+      modified: '변경됨',
+      removed: '삭제됨',
+    },
+    confirmDelete: {
+      title: '리소스 삭제',
+      message: '{count}개의 리소스를 삭제하시겠습니까?',
+      cancel: '취소',
+      delete: '삭제',
+      deleting: '삭제 중…',
+    },
+    diff: {
+      noChanges: '변경 사항 없음',
+      conflictWarning: '필드 소유권 충돌이 감지되었습니다. "강제 적용"을 사용하면 충돌 필드의 소유권을 가져옵니다.',
+      colChange: '변경',
+      colPath: '경로',
+      colBefore: '이전',
+      colAfter: '이후',
+      kind: {
+        added: '추가',
+        modified: '변경',
+        removed: '삭제',
+      },
+    },
+  },
   resource: {
     title: '리소스',
     selectKind: '리소스 종류 선택',
