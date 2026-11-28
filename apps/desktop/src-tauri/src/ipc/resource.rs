@@ -1,6 +1,8 @@
+use kide_core::discovery;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
+use tracing::warn;
 
 use crate::state::AppState;
 
@@ -120,10 +122,26 @@ pub struct SubscriptionId(pub String);
 /// Returns an empty list (and no error) if the cluster is not connected.
 #[tauri::command]
 #[specta::specta]
-pub async fn list_kinds(cluster_id: ClusterId, _state: State<'_, AppState>) -> Result<Vec<ResourceKindInfo>, String> {
-    // M2-02 will implement real API discovery.
-    let _ = cluster_id;
-    Ok(Vec::new())
+pub async fn list_kinds(cluster_id: ClusterId, state: State<'_, AppState>) -> Result<Vec<ResourceKindInfo>, String> {
+    let core_id = kide_core::kubeconfig::ClusterId(cluster_id.0.clone());
+    let Some(client) = state.connection.get_client(&core_id).await else {
+        return Ok(Vec::new());
+    };
+    let kinds = discovery::discover_kinds((*client).clone())
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(kinds
+        .into_iter()
+        .map(|k| ResourceKindInfo {
+            group: k.group,
+            version: k.version,
+            kind: k.kind,
+            plural: k.plural,
+            namespaced: k.namespaced,
+            verbs: k.verbs,
+            printer_columns: Vec::new(),
+        })
+        .collect())
 }
 
 /// Fetch a single resource by its fully-qualified ref.
@@ -168,11 +186,27 @@ pub async fn unsubscribe_resource_list(
 /// on the resource identified by `resource_ref`.
 #[tauri::command]
 #[specta::specta]
-pub async fn can_i(verb: String, resource_ref: ResourceRef, _state: State<'_, AppState>) -> Result<CanIResult, String> {
-    // M2-02 will implement SelfSubjectAccessReview.
-    let _ = (verb, resource_ref);
+pub async fn can_i(verb: String, resource_ref: ResourceRef, state: State<'_, AppState>) -> Result<CanIResult, String> {
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    let Some(client) = state.connection.get_client(&core_id).await else {
+        warn!(cluster = %resource_ref.cluster_id.0, "can_i called but cluster not connected");
+        return Ok(CanIResult {
+            allowed: false,
+            reason: Some("cluster not connected".to_string()),
+        });
+    };
+    let resource_plural = discovery::kind_to_plural(&resource_ref.kind);
+    let result = discovery::check_access(
+        (*client).clone(),
+        &verb,
+        &resource_ref.group,
+        &resource_plural,
+        resource_ref.namespace.as_deref(),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
     Ok(CanIResult {
-        allowed: true,
-        reason: None,
+        allowed: result.allowed,
+        reason: result.reason,
     })
 }
