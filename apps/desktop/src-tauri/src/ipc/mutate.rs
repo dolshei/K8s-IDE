@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
+use kide_core::mutate::{self, ApplyError, ResourceTarget};
+
 use crate::state::AppState;
 
 use super::resource::ResourceRef;
@@ -45,6 +47,24 @@ pub enum MutationError {
 impl MutationError {
     pub fn internal(msg: impl Into<String>) -> Self {
         MutationError::Internal { message: msg.into() }
+    }
+}
+
+impl From<ApplyError> for MutationError {
+    fn from(e: ApplyError) -> Self {
+        match e {
+            ApplyError::Conflict { message, managed_by } => MutationError::Conflict { message, managed_by },
+            ApplyError::Forbidden(message) => MutationError::Forbidden { message },
+            ApplyError::Invalid { message, field_errors } => MutationError::Invalid {
+                message,
+                field_errors: field_errors
+                    .into_iter()
+                    .map(|fe| FieldError { field: fe.field, message: fe.message })
+                    .collect(),
+            },
+            ApplyError::NotFound(message) => MutationError::NotFound { message },
+            ApplyError::Internal(message) => MutationError::Internal { message },
+        }
     }
 }
 
@@ -103,14 +123,41 @@ pub enum PropagationPolicy {
 pub async fn preview_apply(
     resource_ref: ResourceRef,
     yaml: String,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
 ) -> Result<DiffResult, MutationError> {
-    // Stub: implemented in M3-02
-    let _ = (resource_ref.clone(), yaml);
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    let client = state
+        .connection
+        .get_client(&core_id)
+        .await
+        .ok_or_else(|| MutationError::internal("cluster not connected"))?;
+
+    let name = resource_ref
+        .name
+        .as_deref()
+        .ok_or_else(|| MutationError::internal("resource name required for apply"))?;
+    let plural = kide_core::discovery::kind_to_plural(&resource_ref.kind);
+
+    let target = ResourceTarget {
+        group: &resource_ref.group,
+        version: &resource_ref.version,
+        kind: &resource_ref.kind,
+        plural: &plural,
+        namespace: resource_ref.namespace.as_deref(),
+        name,
+    };
+    let result = mutate::preview_apply((*client).clone(), target, &yaml)
+        .await
+        .map_err(MutationError::from)?;
+
     Ok(DiffResult {
         resource_ref,
-        entries: vec![],
-        has_conflict: false,
+        entries: result
+            .entries
+            .into_iter()
+            .map(|e| DiffEntry { path: e.path, before: e.before, after: e.after })
+            .collect(),
+        has_conflict: result.has_conflict,
     })
 }
 
@@ -122,11 +169,32 @@ pub async fn apply_resource(
     resource_ref: ResourceRef,
     yaml: String,
     force: bool,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
 ) -> Result<(), MutationError> {
-    // Stub: implemented in M3-02
-    let _ = (resource_ref, yaml, force);
-    Err(MutationError::internal("not yet implemented"))
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    let client = state
+        .connection
+        .get_client(&core_id)
+        .await
+        .ok_or_else(|| MutationError::internal("cluster not connected"))?;
+
+    let name = resource_ref
+        .name
+        .as_deref()
+        .ok_or_else(|| MutationError::internal("resource name required for apply"))?;
+    let plural = kide_core::discovery::kind_to_plural(&resource_ref.kind);
+
+    let target = ResourceTarget {
+        group: &resource_ref.group,
+        version: &resource_ref.version,
+        kind: &resource_ref.kind,
+        plural: &plural,
+        namespace: resource_ref.namespace.as_deref(),
+        name,
+    };
+    mutate::apply_resource((*client).clone(), target, &yaml, force)
+        .await
+        .map_err(MutationError::from)
 }
 
 /// Delete one or more resources.
