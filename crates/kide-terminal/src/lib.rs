@@ -1,5 +1,6 @@
 //! Local PTY and pod exec utilities.
 
+pub mod exec;
 pub mod mock;
 pub mod pty;
 pub mod session;
