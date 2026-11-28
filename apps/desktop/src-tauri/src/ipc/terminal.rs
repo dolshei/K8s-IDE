@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{ipc::Channel, State};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::state::AppState;
@@ -117,6 +118,7 @@ pub async fn stream_logs(
             crate::state::SessionHandle {
                 tasks: vec![batch_task, log_task],
                 stdin: None,
+                resize: None,
             },
         )
         .await;
@@ -184,6 +186,7 @@ pub async fn open_exec(
             crate::state::SessionHandle {
                 tasks: vec![relay_task, shell_task],
                 stdin: Some(stdin_tx),
+                resize: None,
             },
         )
         .await;
@@ -199,9 +202,16 @@ pub async fn open_local_shell(
     cluster_id: Option<String>,
     channel: Channel<TerminalOutput>,
 ) -> Result<SessionId, SessionError> {
+    let kubeconfig_path = if let Some(ref cid) = cluster_id {
+        state.repo.get(cid).await.ok().flatten().map(|r| r.kubeconfig_path)
+    } else {
+        None
+    };
+
     let id = SessionId::new();
-    let (stdin_tx, stdin_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
     let (stdout_tx, mut stdout_rx) = tokio::sync::mpsc::channel::<Vec<u8>>(64);
+    let cancel = CancellationToken::new();
+    let cancel_child = cancel.child_token();
 
     let relay_task = tokio::spawn(async move {
         while let Some(bytes) = stdout_rx.recv().await {
@@ -211,14 +221,15 @@ pub async fn open_local_shell(
             }
         }
     });
-    let shell_task = tokio::spawn(async move {
-        kide_terminal::mock::exec::run_echo_shell(stdin_rx, stdout_tx).await;
-    });
+
+    let (stdin_tx, resize_tx) = kide_terminal::pty::open_pty(kubeconfig_path, stdout_tx, cancel_child)
+        .await
+        .map_err(|e| SessionError::Internal { message: e.to_string() })?;
 
     tracing::debug!(
         session_id = %id.0,
         cluster_id = ?cluster_id,
-        "local PTY shell opened (mock)"
+        "local PTY shell opened"
     );
 
     state
@@ -226,11 +237,16 @@ pub async fn open_local_shell(
         .insert(
             id.clone(),
             crate::state::SessionHandle {
-                tasks: vec![relay_task, shell_task],
+                tasks: vec![relay_task],
                 stdin: Some(stdin_tx),
+                resize: Some(resize_tx),
             },
         )
         .await;
+
+    // CancellationToken drop ≠ cancel(); tasks self-terminate via channel closure when
+    // the session is removed and stdin_tx/resize_tx are dropped.
+    drop(cancel);
 
     Ok(id)
 }
@@ -255,12 +271,11 @@ pub async fn resize_session(
     cols: u16,
     rows: u16,
 ) -> Result<(), SessionError> {
-    // Resize is a no-op in mock; real implementation forwards to PTY / kube exec.
-    tracing::debug!(session_id = %session_id.0, cols, rows, "resize (mock no-op)");
-    if !state.session_manager.exists(&session_id).await {
-        return Err(SessionError::not_found(&session_id.0));
-    }
-    Ok(())
+    state
+        .session_manager
+        .send_resize(&session_id, cols, rows)
+        .await
+        .map_err(|e| SessionError::not_found(&e))
 }
 
 /// Close any kind of session (stream, exec, or PTY).

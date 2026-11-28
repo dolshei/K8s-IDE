@@ -23,6 +23,7 @@ kide-terminal = { path = "../../../crates/kide-terminal" }
 tauri-specta = { version = "2.0.0-rc.21", features = ["derive", "typescript"] }
 specta = { version = "2.0.0-rc.28", features = ["derive"] }
 tokio = { workspace = true }
+tokio-util = "0.7"
 dirs = "5"
 tracing = { workspace = true }
 uuid = { version = "1", features = ["v4"] }

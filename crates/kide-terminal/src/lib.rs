@@ -1,6 +1,7 @@
 //! Local PTY and pod exec utilities.
 
 pub mod mock;
+pub mod pty;
 pub mod session;
 
 pub use session::{SessionError, SessionId};
