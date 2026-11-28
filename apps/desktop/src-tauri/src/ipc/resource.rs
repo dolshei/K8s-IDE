@@ -1,7 +1,9 @@
+use futures::StreamExt;
 use kide_core::discovery;
+use kide_core::watch::{watch_resource, WatchEvent};
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::State;
+use tauri::{Emitter, State};
 use tracing::warn;
 
 use crate::state::AppState;
@@ -84,16 +86,25 @@ pub struct LabelEntry {
 #[serde(tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ResourceEvent {
     Added {
+        #[serde(rename = "subscriptionId")]
+        subscription_id: SubscriptionId,
         object: ResourceObject,
     },
     Modified {
+        #[serde(rename = "subscriptionId")]
+        subscription_id: SubscriptionId,
         object: ResourceObject,
     },
     Deleted {
+        #[serde(rename = "subscriptionId")]
+        subscription_id: SubscriptionId,
         uid: String,
     },
     /// Sent once after the initial list is complete.
-    Synced,
+    Synced {
+        #[serde(rename = "subscriptionId")]
+        subscription_id: SubscriptionId,
+    },
 }
 
 impl tauri_specta::Event for ResourceEvent {
@@ -149,11 +160,10 @@ pub async fn list_kinds(cluster_id: ClusterId, state: State<'_, AppState>) -> Re
 #[specta::specta]
 pub async fn get_resource(
     resource_ref: ResourceRef,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
 ) -> Result<Option<ResourceObject>, String> {
-    // M2-03 will implement real fetch from cache.
-    let _ = resource_ref;
-    Ok(None)
+    let uid = resource_ref.name.clone().unwrap_or_default();
+    Ok(state.watch_manager.get_object(&uid).await)
 }
 
 /// Start a watch subscription for a resource kind.
@@ -163,11 +173,71 @@ pub async fn get_resource(
 #[specta::specta]
 pub async fn subscribe_resource_list(
     resource_ref: ResourceRef,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
 ) -> Result<SubscriptionId, String> {
-    // M2-03 will wire this to the watch cache.
-    let _ = resource_ref;
-    Ok(SubscriptionId(uuid::Uuid::new_v4().to_string()))
+    let sub_id = SubscriptionId(uuid::Uuid::new_v4().to_string());
+
+    let core_id = kide_core::kubeconfig::ClusterId(resource_ref.cluster_id.0.clone());
+    if let Some(client) = state.connection.get_client(&core_id).await {
+        let sub = sub_id.clone();
+        let rf = resource_ref.clone();
+        let handle = app.clone();
+
+        let task = tokio::spawn(async move {
+            let plural = kide_core::discovery::kind_to_plural(&rf.kind);
+            let stream = watch_resource(
+                (*client).clone(),
+                &rf.group,
+                &rf.version,
+                &plural,
+                rf.namespace.as_deref(),
+            );
+            tokio::pin!(stream);
+            while let Some(result) = stream.next().await {
+                let event = match result {
+                    Ok(WatchEvent::Apply(wo)) => {
+                        let obj = ResourceObject {
+                            name: wo.name,
+                            namespace: wo.namespace,
+                            uid: wo.uid.clone(),
+                            resource_version: wo.resource_version,
+                            creation_timestamp: wo.creation_timestamp,
+                            labels: wo
+                                .labels
+                                .into_iter()
+                                .map(|(k, v)| LabelEntry { key: k, value: v })
+                                .collect(),
+                            raw_json: wo.raw_json,
+                        };
+                        ResourceEvent::Added {
+                            subscription_id: sub.clone(),
+                            object: obj,
+                        }
+                    }
+                    Ok(WatchEvent::Delete(uid)) => ResourceEvent::Deleted {
+                        subscription_id: sub.clone(),
+                        uid,
+                    },
+                    Ok(WatchEvent::InitDone) => ResourceEvent::Synced {
+                        subscription_id: sub.clone(),
+                    },
+                    Err(e) => {
+                        warn!(sub = %sub.0, "watch error: {e}");
+                        break;
+                    }
+                };
+                if let Err(e) = handle.emit("resource-event", &event) {
+                    warn!(sub = %sub.0, "emit error: {e}");
+                    break;
+                }
+            }
+        });
+
+        state.watch_manager.insert(sub_id.clone(), task).await;
+    }
+
+    Ok(sub_id)
 }
 
 /// Cancel a watch subscription.
@@ -175,10 +245,9 @@ pub async fn subscribe_resource_list(
 #[specta::specta]
 pub async fn unsubscribe_resource_list(
     subscription_id: SubscriptionId,
-    _state: State<'_, AppState>,
+    state: State<'_, AppState>,
 ) -> Result<(), String> {
-    // M2-03 will implement.
-    let _ = subscription_id;
+    state.watch_manager.remove(&subscription_id).await;
     Ok(())
 }
 

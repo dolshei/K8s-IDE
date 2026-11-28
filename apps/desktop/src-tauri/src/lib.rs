@@ -25,6 +25,7 @@ pub fn run() {
                 Ok::<AppState, kide_store::cluster_repo::StoreError>(AppState {
                     repo,
                     connection: kide_core::connection::ConnectionManager::new(),
+                    watch_manager: state::WatchManager::new(),
                 })
             })?;
 

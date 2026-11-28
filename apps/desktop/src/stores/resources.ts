@@ -1,18 +1,27 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { resourceApi } from '../api/mock';
-import { makeMockPods } from '../api/mock/resource';
-import type { ResourceKindInfo, ResourceObject } from '../api/resource';
+import type { ResourceKindInfo } from '../api/resource';
+import { useWatchCache } from '../composables/useWatchCache';
 
 export type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
 
 export const useResourceStore = defineStore('resources', () => {
   const kinds = ref<ResourceKindInfo[]>([]);
   const selectedKind = ref<ResourceKindInfo | null>(null);
-  const rows = ref<ResourceObject[]>([]);
-  const loadState = ref<LoadState>('idle');
   const errorMessage = ref<string | null>(null);
   const clusterId = ref<string>('mock');
+
+  const watchCache = useWatchCache();
+
+  const loadState = computed<LoadState>(() => {
+    switch (watchCache.state.value) {
+      case 'syncing': return 'loading';
+      case 'live':    return 'loaded';
+      case 'error':   return 'error';
+      default:        return 'idle';
+    }
+  });
 
   async function loadKinds(cid: string) {
     clusterId.value = cid;
@@ -22,45 +31,35 @@ export const useResourceStore = defineStore('resources', () => {
   async function selectKind(kind: ResourceKindInfo | null) {
     selectedKind.value = kind;
     if (!kind) {
-      rows.value = [];
-      loadState.value = 'idle';
+      await watchCache.stop();
       return;
     }
-    loadState.value = 'loading';
     errorMessage.value = null;
     try {
-      if (kind.kind === 'Pod') {
-        rows.value = makeMockPods(5000);
-      } else {
-        await resourceApi.subscribeResourceList({
-          clusterId: clusterId.value,
-          group: kind.group,
-          version: kind.version,
-          kind: kind.kind,
-          namespace: null,
-          name: null,
-        });
-        rows.value = [];
-      }
-      loadState.value = 'loaded';
+      await watchCache.start({
+        clusterId: clusterId.value,
+        group: kind.group,
+        version: kind.version,
+        kind: kind.kind,
+        namespace: null,
+        name: null,
+      });
     } catch (err) {
       errorMessage.value = err instanceof Error ? err.message : String(err);
-      loadState.value = 'error';
     }
   }
 
-  function clear() {
+  async function clear() {
+    await watchCache.stop();
     kinds.value = [];
     selectedKind.value = null;
-    rows.value = [];
-    loadState.value = 'idle';
     errorMessage.value = null;
   }
 
   return {
     kinds,
     selectedKind,
-    rows,
+    rows: watchCache.rows,
     loadState,
     errorMessage,
     loadKinds,
