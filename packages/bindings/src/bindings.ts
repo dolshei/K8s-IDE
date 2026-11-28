@@ -17,11 +17,32 @@ export const commands = {
 	connect: (id: ClusterId, options?: InvokeOptions) => __TAURI_INVOKE<null>("connect", { id }, options),
 	disconnect: (id: ClusterId, options?: InvokeOptions) => __TAURI_INVOKE<null>("disconnect", { id }, options),
 	updateClusterMeta: (id: ClusterId, color: string | null, favorite: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<ClusterInfo_Serialize>("update_cluster_meta", { id, color, favorite }, options),
+	/**
+	 *  Return all resource kinds available on the connected cluster.
+	 *  Returns an empty list (and no error) if the cluster is not connected.
+	 */
+	listKinds: (clusterId: ClusterId, options?: InvokeOptions) => __TAURI_INVOKE<ResourceKindInfo[]>("list_kinds", { clusterId }, options),
+	/**  Fetch a single resource by its fully-qualified ref. */
+	getResource: (resourceRef: ResourceRef_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ResourceObject_Serialize | null>("get_resource", { resourceRef }, options),
+	/**
+	 *  Start a watch subscription for a resource kind.
+	 *  Events are delivered via the `resource-event` Tauri event, tagged with
+	 *  the returned `SubscriptionId`.
+	 */
+	subscribeResourceList: (resourceRef: ResourceRef_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SubscriptionId>("subscribe_resource_list", { resourceRef }, options),
+	/**  Cancel a watch subscription. */
+	unsubscribeResourceList: (subscriptionId: SubscriptionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("unsubscribe_resource_list", { subscriptionId }, options),
+	/**
+	 *  Check whether the current cluster context is allowed to perform `verb`
+	 *  on the resource identified by `resource_ref`.
+	 */
+	canI: (verb: string, resourceRef: ResourceRef_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CanIResult_Serialize>("can_i", { verb, resourceRef }, options),
 };
 
 /** Events */
 export const events = {
 	clusterStatusChanged: makeEvent<ClusterStatusChanged, ClusterStatusChanged>("cluster-status-changed"),
+	resourceEvent: makeEvent<ResourceEvent_Serialize, ResourceEvent_Deserialize>("resource-event"),
 };
 
 /* Types */
@@ -32,10 +53,19 @@ export type AppInfo = {
 
 export type AuthKind = { type: "Certificate" } | { type: "Token" } | { type: "Exec"; plugin: string } | { type: "Oidc" } | { type: "Unknown" };
 
-/**
- *  Stable identifier for a cluster context.
- *  Computed as hex(SHA-256(kubeconfig_path + "\0" + context_name)) — implemented in M1-02.
- */
+export type CanIResult = CanIResult_Serialize | CanIResult_Deserialize;
+
+export type CanIResult_Deserialize = {
+	allowed: boolean,
+	reason?: string | null,
+};
+
+export type CanIResult_Serialize = {
+	allowed: boolean,
+	reason: string | null,
+};
+
+/**  Stable identifier for a cluster context. */
 export type ClusterId = string;
 
 export type ClusterInfo = ClusterInfo_Serialize | ClusterInfo_Deserialize;
@@ -70,6 +100,11 @@ export type ClusterStatusChanged = {
 
 export type ConnectionStatus = { type: "Disconnected" } | { type: "Connecting" } | { type: "Connected"; version: string } | { type: "Error"; code: string; message: string };
 
+export type LabelEntry = {
+	key: string,
+	value: string,
+};
+
 export type PodInfo = {
 	name: string,
 	namespace: string,
@@ -78,6 +113,110 @@ export type PodInfo = {
 	total: number,
 	restarts: number,
 };
+
+export type PrinterColumn = {
+	name: string,
+	/**  JSONPath expression relative to the object. */
+	jsonPath: string,
+	columnType: string,
+	priority: number,
+};
+
+export type ResourceEvent = ResourceEvent_Serialize | ResourceEvent_Deserialize;
+
+export type ResourceEvent_Deserialize = { type: "ADDED"; object: ResourceObject_Deserialize } | { type: "MODIFIED"; object: ResourceObject_Deserialize } | { type: "DELETED"; uid: string } | 
+/**  Sent once after the initial list is complete. */
+{ type: "SYNCED" };
+
+export type ResourceEvent_Serialize = { type: "ADDED"; object: ResourceObject_Serialize } | { type: "MODIFIED"; object: ResourceObject_Serialize } | { type: "DELETED"; uid: string } | 
+/**  Sent once after the initial list is complete. */
+{ type: "SYNCED" };
+
+/**  Describes a resource kind returned by API discovery. */
+export type ResourceKindInfo = {
+	group: string,
+	version: string,
+	kind: string,
+	/**  Lowercase plural name, e.g. "pods". */
+	plural: string,
+	namespaced: boolean,
+	/**  Verbs supported: list, get, watch, create, update, patch, delete, … */
+	verbs: string[],
+	/**  Columns to display in list tables (from server-side printer columns). */
+	printerColumns: PrinterColumn[],
+};
+
+/**
+ *  A generic Kubernetes resource as a JSON value.
+ *  Using `serde_json::Value` serialized as a JSON string keeps specta happy.
+ */
+export type ResourceObject = ResourceObject_Serialize | ResourceObject_Deserialize;
+
+/**
+ *  A generic Kubernetes resource as a JSON value.
+ *  Using `serde_json::Value` serialized as a JSON string keeps specta happy.
+ */
+export type ResourceObject_Deserialize = {
+	/**  Serialised JSON of the full object. */
+	rawJson: string,
+	/**  Extracted from metadata for quick access. */
+	name: string,
+	namespace?: string | null,
+	uid: string,
+	resourceVersion: string,
+	creationTimestamp?: string | null,
+	/**  Label map serialised as "key=value,…" for simple display. */
+	labels: LabelEntry[],
+};
+
+/**
+ *  A generic Kubernetes resource as a JSON value.
+ *  Using `serde_json::Value` serialized as a JSON string keeps specta happy.
+ */
+export type ResourceObject_Serialize = {
+	/**  Serialised JSON of the full object. */
+	rawJson: string,
+	/**  Extracted from metadata for quick access. */
+	name: string,
+	namespace: string | null,
+	uid: string,
+	resourceVersion: string,
+	creationTimestamp: string | null,
+	/**  Label map serialised as "key=value,…" for simple display. */
+	labels: LabelEntry[],
+};
+
+/**  Fully-qualified pointer to a Kubernetes resource or resource kind. */
+export type ResourceRef = ResourceRef_Serialize | ResourceRef_Deserialize;
+
+/**  Fully-qualified pointer to a Kubernetes resource or resource kind. */
+export type ResourceRef_Deserialize = {
+	clusterId: ClusterId,
+	/**  API group, empty string for core group (""). */
+	group: string,
+	version: string,
+	kind: string,
+	/**  None means cluster-scoped or "all namespaces". */
+	namespace?: string | null,
+	/**  None when referring to the kind itself rather than a specific object. */
+	name?: string | null,
+};
+
+/**  Fully-qualified pointer to a Kubernetes resource or resource kind. */
+export type ResourceRef_Serialize = {
+	clusterId: ClusterId,
+	/**  API group, empty string for core group (""). */
+	group: string,
+	version: string,
+	kind: string,
+	/**  None means cluster-scoped or "all namespaces". */
+	namespace: string | null,
+	/**  None when referring to the kind itself rather than a specific object. */
+	name: string | null,
+};
+
+/**  Opaque subscription id returned by subscribe_resource_list. */
+export type SubscriptionId = string;
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

@@ -1,4 +1,5 @@
 pub mod cluster;
+pub mod resource;
 
 use tauri_specta::{collect_commands, collect_events, Builder};
 
@@ -14,6 +15,11 @@ pub fn builder() -> Builder<tauri::Wry> {
             cluster::connect,
             cluster::disconnect,
             cluster::update_cluster_meta,
+            resource::list_kinds,
+            resource::get_resource,
+            resource::subscribe_resource_list,
+            resource::unsubscribe_resource_list,
+            resource::can_i,
         ])
-        .events(collect_events![cluster::ClusterStatusChanged])
+        .events(collect_events![cluster::ClusterStatusChanged, resource::ResourceEvent,])
 }
