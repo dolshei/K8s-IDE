@@ -24,6 +24,7 @@ const navItems = [
   { to: '/network', label: 'nav.network', icon: '⬡' },
   { to: '/storage', label: 'nav.storage', icon: '⬡' },
   { to: '/config', label: 'nav.config', icon: '⬡' },
+  { to: '/portforward', label: 'nav.portforward', icon: '⇌' },
 ] as const;
 
 useSettingsStore();
@@ -36,6 +37,7 @@ const paletteItems = computed<PaletteItem[]>(() => [
   { id: 'nav-network', label: t('nav.network'), category: 'Navigation', action: () => router.push('/network') },
   { id: 'nav-storage', label: t('nav.storage'), category: 'Navigation', action: () => router.push('/storage') },
   { id: 'nav-config', label: t('nav.config'), category: 'Navigation', action: () => router.push('/config') },
+  { id: 'nav-portforward', label: t('nav.portforward'), category: 'Navigation', action: () => router.push('/portforward') },
   { id: 'nav-settings', label: t('nav.settings'), category: 'Navigation', action: () => router.push('/settings') },
 ]);
 
