@@ -68,9 +68,7 @@ pub async fn resolve_service_pod(
 
     list.items
         .into_iter()
-        .find(|p| {
-            p.status.as_ref().and_then(|s| s.phase.as_deref()) == Some("Running")
-        })
+        .find(|p| p.status.as_ref().and_then(|s| s.phase.as_deref()) == Some("Running"))
         .and_then(|p| p.metadata.name)
         .ok_or_else(|| PortForwardError::NoPods {
             namespace: namespace.to_owned(),
