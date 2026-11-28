@@ -1,5 +1,8 @@
 pub mod cluster;
+pub mod events_watcher;
+pub mod helm;
 pub mod mutate;
+pub mod portforward;
 pub mod resource;
 pub mod terminal;
 
@@ -36,6 +39,19 @@ pub fn builder() -> Builder<tauri::Wry> {
             terminal::write_stdin,
             terminal::resize_session,
             terminal::close_session,
+            portforward::start_port_forward,
+            portforward::stop_port_forward,
+            portforward::list_port_forwards,
+            events_watcher::watch_k8s_events,
+            events_watcher::stop_events_watch,
+            helm::helm_list,
+            helm::helm_install,
+            helm::helm_uninstall,
+            helm::helm_upgrade,
         ])
-        .events(collect_events![cluster::ClusterStatusChanged, resource::ResourceEvent,])
+        .events(collect_events![
+            cluster::ClusterStatusChanged,
+            resource::ResourceEvent,
+            portforward::PortForwardStatusChanged,
+        ])
 }

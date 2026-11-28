@@ -71,11 +71,30 @@ export const commands = {
 	resizeSession: (sessionId: SessionId, cols: number, rows: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("resize_session", { sessionId, cols, rows }, options),
 	/**  Close any kind of session (stream, exec, or PTY). */
 	closeSession: (sessionId: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_session", { sessionId }, options),
+	/**  Start a new port-forward session. Returns the session id. */
+	startPortForward: (params: PortForwardParams, options?: InvokeOptions) => __TAURI_INVOKE<PortForwardId>("start_port_forward", { params }, options),
+	/**  Stop an active port-forward session. */
+	stopPortForward: (id: PortForwardId, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_port_forward", { id }, options),
+	/**  List all active port-forward sessions for a cluster. */
+	listPortForwards: (clusterId: string, options?: InvokeOptions) => __TAURI_INVOKE<PortForwardInfo[]>("list_port_forwards", { clusterId }, options),
+	/**  Start watching Kubernetes events. Returns a watch id. Delivers batches via channel. */
+	watchK8sEvents: (clusterId: string, namespace: string | null, channel: Channel<EventsBatch_Deserialize>, options?: InvokeOptions) => __TAURI_INVOKE<EventsWatchId>("watch_k8s_events", { clusterId, namespace, channel }, options),
+	/**  Stop an active events-watch session. */
+	stopEventsWatch: (id: EventsWatchId, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_events_watch", { id }, options),
+	/**  List Helm releases in a cluster, optionally filtered by namespace. */
+	helmList: (clusterId: string, namespace: string | null, options?: InvokeOptions) => __TAURI_INVOKE<HelmRelease[]>("helm_list", { clusterId, namespace }, options),
+	/**  Install a Helm chart. */
+	helmInstall: (params: HelmInstallParams_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<HelmRelease>("helm_install", { params }, options),
+	/**  Uninstall a Helm release. */
+	helmUninstall: (clusterId: string, namespace: string, releaseName: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("helm_uninstall", { clusterId, namespace, releaseName }, options),
+	/**  Upgrade (or install) a Helm release. */
+	helmUpgrade: (params: HelmUpgradeParams_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<HelmRelease>("helm_upgrade", { params }, options),
 };
 
 /** Events */
 export const events = {
 	clusterStatusChanged: makeEvent<ClusterStatusChanged, ClusterStatusChanged>("cluster-status-changed"),
+	portForwardStatusChanged: makeEvent<PortForwardStatusChanged, PortForwardStatusChanged>("port-forward-status-changed"),
 	resourceEvent: makeEvent<ResourceEvent_Serialize, ResourceEvent_Deserialize>("resource-event"),
 };
 
@@ -176,10 +195,111 @@ export type DiffResult_Serialize = {
 	hasConflict: boolean,
 };
 
+export type EventsBatch = EventsBatch_Serialize | EventsBatch_Deserialize;
+
+export type EventsBatch_Deserialize = {
+	events: K8sEventEntry_Deserialize[],
+};
+
+export type EventsBatch_Serialize = {
+	events: K8sEventEntry_Serialize[],
+};
+
+export type EventsWatchError = { type: "notConnected"; cluster_id: string } | { type: "internal"; message: string };
+
+/**  Opaque identifier for an events-watch session. */
+export type EventsWatchId = string;
+
 /**  A single field validation error. */
 export type FieldError = {
 	field: string,
 	message: string,
+};
+
+/**  Which resource type to forward to. */
+export type ForwardTarget = { type: "pod"; namespace: string; name: string } | { type: "service"; namespace: string; name: string };
+
+export type HelmError = { type: "notConnected"; cluster_id: string } | { type: "helmNotFound" } | { type: "releaseNotFound"; name: string } | { type: "internal"; message: string };
+
+export type HelmInstallParams = HelmInstallParams_Serialize | HelmInstallParams_Deserialize;
+
+export type HelmInstallParams_Deserialize = {
+	clusterId: string,
+	namespace: string,
+	releaseName: string,
+	chart: string,
+	valuesYaml?: string | null,
+	createNamespace: boolean,
+};
+
+export type HelmInstallParams_Serialize = {
+	clusterId: string,
+	namespace: string,
+	releaseName: string,
+	chart: string,
+	valuesYaml: string | null,
+	createNamespace: boolean,
+};
+
+export type HelmRelease = {
+	name: string,
+	namespace: string,
+	chart: string,
+	chartVersion: string,
+	appVersion: string,
+	status: HelmReleaseStatus,
+	revision: number,
+	updated: string,
+};
+
+export type HelmReleaseStatus = "deployed" | "failed" | "pendingInstall" | "pendingUpgrade" | "pendingRollback" | "uninstalling" | "superseded" | "unknown";
+
+export type HelmUpgradeParams = HelmUpgradeParams_Serialize | HelmUpgradeParams_Deserialize;
+
+export type HelmUpgradeParams_Deserialize = {
+	clusterId: string,
+	namespace: string,
+	releaseName: string,
+	chart: string,
+	valuesYaml?: string | null,
+	install: boolean,
+};
+
+export type HelmUpgradeParams_Serialize = {
+	clusterId: string,
+	namespace: string,
+	releaseName: string,
+	chart: string,
+	valuesYaml: string | null,
+	install: boolean,
+};
+
+export type K8sEventEntry = K8sEventEntry_Serialize | K8sEventEntry_Deserialize;
+
+export type K8sEventEntry_Deserialize = {
+	namespace: string,
+	name: string,
+	reason: string,
+	message: string,
+	kind: string,
+	involvedObject: string,
+	eventType: string,
+	count: number,
+	firstTime?: string | null,
+	lastTime?: string | null,
+};
+
+export type K8sEventEntry_Serialize = {
+	namespace: string,
+	name: string,
+	reason: string,
+	message: string,
+	kind: string,
+	involvedObject: string,
+	eventType: string,
+	count: number,
+	firstTime: string | null,
+	lastTime: string | null,
 };
 
 export type LabelEntry = {
@@ -212,6 +332,33 @@ export type PodInfo = {
 	ready: number,
 	total: number,
 	restarts: number,
+};
+
+export type PortForwardError = { type: "notConnected"; cluster_id: string } | { type: "bindError"; port: number; message: string } | { type: "internal"; message: string };
+
+/**  Opaque identifier for an active port-forward session. */
+export type PortForwardId = string;
+
+export type PortForwardInfo = {
+	id: PortForwardId,
+	params: PortForwardParams,
+	status: PortForwardStatus,
+};
+
+export type PortForwardParams = {
+	clusterId: string,
+	target: ForwardTarget,
+	localPort: number,
+	remotePort: number,
+};
+
+export type PortForwardStatus = "connecting" | "active" | { error: {
+	message: string,
+} } | "stopped";
+
+export type PortForwardStatusChanged = {
+	id: PortForwardId,
+	status: PortForwardStatus,
 };
 
 export type PrinterColumn = {
