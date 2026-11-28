@@ -54,5 +54,11 @@ export default {
     colAge: '경과',
     loading: '불러오는 중…',
     noRows: '리소스 없음',
+    detail: {
+      panelLabel: '리소스 상세',
+      close: '닫기',
+      labels: '레이블',
+      noLabel: '레이블 없음',
+    },
   },
 };

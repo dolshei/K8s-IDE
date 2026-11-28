@@ -54,5 +54,11 @@ export default {
     colAge: 'Age',
     loading: 'Loading…',
     noRows: 'No resources',
+    detail: {
+      panelLabel: 'Resource detail',
+      close: 'Close',
+      labels: 'Labels',
+      noLabel: 'No labels',
+    },
   },
 };

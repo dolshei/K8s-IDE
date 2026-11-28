@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { resourceApi } from '../api/mock';
-import type { ResourceKindInfo } from '../api/resource';
+import type { ResourceKindInfo, ResourceObject } from '../api/resource';
 import { useWatchCache } from '../composables/useWatchCache';
 
 export type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
@@ -11,6 +11,7 @@ export const useResourceStore = defineStore('resources', () => {
   const selectedKind = ref<ResourceKindInfo | null>(null);
   const errorMessage = ref<string | null>(null);
   const clusterId = ref<string>('mock');
+  const selectedResource = ref<ResourceObject | null>(null);
 
   const watchCache = useWatchCache();
 
@@ -49,10 +50,15 @@ export const useResourceStore = defineStore('resources', () => {
     }
   }
 
+  function selectResource(resource: ResourceObject | null) {
+    selectedResource.value = resource;
+  }
+
   async function clear() {
     await watchCache.stop();
     kinds.value = [];
     selectedKind.value = null;
+    selectedResource.value = null;
     errorMessage.value = null;
   }
 
@@ -62,8 +68,10 @@ export const useResourceStore = defineStore('resources', () => {
     rows: watchCache.rows,
     loadState,
     errorMessage,
+    selectedResource,
     loadKinds,
     selectKind,
+    selectResource,
     clear,
   };
 });
