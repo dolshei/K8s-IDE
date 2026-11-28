@@ -71,7 +71,10 @@ export const commands = {
 	resizeSession: (sessionId: SessionId, cols: number, rows: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("resize_session", { sessionId, cols, rows }, options),
 	/**  Close any kind of session (stream, exec, or PTY). */
 	closeSession: (sessionId: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_session", { sessionId }, options),
-	/**  Start a new port-forward session. Returns the session id. */
+	/**
+	 *  Start a port-forward session. Binds `local_port` immediately so bind errors
+	 *  are returned synchronously. Returns the session id.
+	 */
 	startPortForward: (params: PortForwardParams, options?: InvokeOptions) => __TAURI_INVOKE<PortForwardId>("start_port_forward", { params }, options),
 	/**  Stop an active port-forward session. */
 	stopPortForward: (id: PortForwardId, options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_port_forward", { id }, options),
@@ -216,7 +219,6 @@ export type FieldError = {
 	message: string,
 };
 
-/**  Which resource type to forward to. */
 export type ForwardTarget = { type: "pod"; namespace: string; name: string } | { type: "service"; namespace: string; name: string };
 
 export type HelmError = { type: "notConnected"; cluster_id: string } | { type: "helmNotFound" } | { type: "releaseNotFound"; name: string } | { type: "internal"; message: string };
@@ -336,7 +338,6 @@ export type PodInfo = {
 
 export type PortForwardError = { type: "notConnected"; cluster_id: string } | { type: "bindError"; port: number; message: string } | { type: "internal"; message: string };
 
-/**  Opaque identifier for an active port-forward session. */
 export type PortForwardId = string;
 
 export type PortForwardInfo = {
