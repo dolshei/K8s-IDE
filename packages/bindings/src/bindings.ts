@@ -37,6 +37,26 @@ export const commands = {
 	 *  on the resource identified by `resource_ref`.
 	 */
 	canI: (verb: string, resourceRef: ResourceRef_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CanIResult_Serialize>("can_i", { verb, resourceRef }, options),
+	/**
+	 *  Dry-run a Server-Side Apply and return a normalised diff.
+	 *  Returns the diff between the current live state and what would be applied.
+	 */
+	previewApply: (resourceRef: ResourceRef_Deserialize, yaml: string, options?: InvokeOptions) => __TAURI_INVOKE<DiffResult_Serialize>("preview_apply", { resourceRef, yaml }, options),
+	/**
+	 *  Apply a resource via Server-Side Apply.
+	 *  `force` forces ownership of conflicting fields.
+	 */
+	applyResource: (resourceRef: ResourceRef_Deserialize, yaml: string, force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("apply_resource", { resourceRef, yaml, force }, options),
+	/**  Delete one or more resources. */
+	deleteResources: (refs: ResourceRef_Deserialize[], propagation: PropagationPolicy, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_resources", { refs, propagation }, options),
+	/**  Scale a workload to `replicas`. */
+	scaleResource: (resourceRef: ResourceRef_Deserialize, replicas: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("scale_resource", { resourceRef, replicas }, options),
+	/**  Trigger a rollout restart by patching the restartedAt annotation. */
+	restartResource: (resourceRef: ResourceRef_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("restart_resource", { resourceRef }, options),
+	/**  Mark a node as unschedulable (cordon). */
+	cordonNode: (resourceRef: ResourceRef_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("cordon_node", { resourceRef }, options),
+	/**  Mark a node as schedulable again (uncordon). */
+	uncordonNode: (resourceRef: ResourceRef_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("uncordon_node", { resourceRef }, options),
 };
 
 /** Events */
@@ -100,10 +120,71 @@ export type ClusterStatusChanged = {
 
 export type ConnectionStatus = { type: "Disconnected" } | { type: "Connecting" } | { type: "Connected"; version: string } | { type: "Error"; code: string; message: string };
 
+/**  A single changed field returned by dry-run diff. */
+export type DiffEntry = DiffEntry_Serialize | DiffEntry_Deserialize;
+
+/**  A single changed field returned by dry-run diff. */
+export type DiffEntry_Deserialize = {
+	/**  JSONPath-style path to the changed field. */
+	path: string,
+	/**  Value before the change. None means the field was added. */
+	before?: string | null,
+	/**  Value after the change. None means the field was removed. */
+	after?: string | null,
+};
+
+/**  A single changed field returned by dry-run diff. */
+export type DiffEntry_Serialize = {
+	/**  JSONPath-style path to the changed field. */
+	path: string,
+	/**  Value before the change. None means the field was added. */
+	before: string | null,
+	/**  Value after the change. None means the field was removed. */
+	after: string | null,
+};
+
+/**  Result of preview_apply (server-side dry-run). */
+export type DiffResult = DiffResult_Serialize | DiffResult_Deserialize;
+
+/**  Result of preview_apply (server-side dry-run). */
+export type DiffResult_Deserialize = {
+	resourceRef: ResourceRef_Deserialize,
+	entries: DiffEntry_Deserialize[],
+	/**  True when the server reported SSA field-ownership conflicts. */
+	hasConflict: boolean,
+};
+
+/**  Result of preview_apply (server-side dry-run). */
+export type DiffResult_Serialize = {
+	resourceRef: ResourceRef_Serialize,
+	entries: DiffEntry_Serialize[],
+	/**  True when the server reported SSA field-ownership conflicts. */
+	hasConflict: boolean,
+};
+
+/**  A single field validation error. */
+export type FieldError = {
+	field: string,
+	message: string,
+};
+
 export type LabelEntry = {
 	key: string,
 	value: string,
 };
+
+/**  Errors returned by mutation commands. */
+export type MutationError = MutationError_Serialize | MutationError_Deserialize;
+
+/**  Errors returned by mutation commands. */
+export type MutationError_Deserialize = { code: "Conflict"; message: string; 
+/**  The field manager that owns the conflicting fields. */
+managedBy?: string | null } | { code: "Forbidden"; message: string } | { code: "Invalid"; message: string; fieldErrors: FieldError[] } | { code: "NotFound"; message: string } | { code: "Internal"; message: string };
+
+/**  Errors returned by mutation commands. */
+export type MutationError_Serialize = { code: "Conflict"; message: string; 
+/**  The field manager that owns the conflicting fields. */
+managedBy: string | null } | { code: "Forbidden"; message: string } | { code: "Invalid"; message: string; fieldErrors: FieldError[] } | { code: "NotFound"; message: string } | { code: "Internal"; message: string };
 
 export type PodInfo = {
 	name: string,
@@ -121,6 +202,8 @@ export type PrinterColumn = {
 	columnType: string,
 	priority: number,
 };
+
+export type PropagationPolicy = "Foreground" | "Background" | "Orphan";
 
 export type ResourceEvent = ResourceEvent_Serialize | ResourceEvent_Deserialize;
 
