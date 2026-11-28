@@ -27,6 +27,7 @@ pub fn run() {
                     connection: kide_core::connection::ConnectionManager::new(),
                     watch_manager: state::WatchManager::new(),
                     session_manager: state::SessionManager::new(),
+                    events_watch_manager: state::EventsWatchManager::new(),
                 })
             })?;
 

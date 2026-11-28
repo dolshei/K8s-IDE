@@ -2,10 +2,12 @@
 
 use std::collections::HashMap;
 use tokio::sync::{mpsc, Mutex};
+use tokio_util::sync::CancellationToken;
 
 use kide_core::connection::ConnectionManager;
 use kide_store::cluster_repo::ClusterRepository;
 
+use crate::ipc::events_watcher::EventsWatchId;
 use crate::ipc::resource::{ResourceObject, SubscriptionId};
 use crate::ipc::terminal::SessionId;
 
@@ -14,6 +16,7 @@ pub struct AppState {
     pub connection: ConnectionManager,
     pub watch_manager: WatchManager,
     pub session_manager: SessionManager,
+    pub events_watch_manager: EventsWatchManager,
 }
 
 // ── Watch manager ─────────────────────────────────────────────────────────────
@@ -100,6 +103,31 @@ impl SessionManager {
                 None => Ok(()),
             },
             None => Err(format!("session not found: {}", id.0)),
+        }
+    }
+}
+
+// ── Events watch manager ──────────────────────────────────────────────────────
+
+pub struct EventsWatchManager {
+    tasks: Mutex<HashMap<String, (tokio::task::JoinHandle<()>, CancellationToken)>>,
+}
+
+impl EventsWatchManager {
+    pub fn new() -> Self {
+        Self {
+            tasks: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub async fn insert(&self, id: EventsWatchId, cancel: CancellationToken, handle: tokio::task::JoinHandle<()>) {
+        self.tasks.lock().await.insert(id.0, (handle, cancel));
+    }
+
+    pub async fn remove(&self, id: &EventsWatchId) {
+        if let Some((handle, cancel)) = self.tasks.lock().await.remove(&id.0) {
+            cancel.cancel();
+            handle.abort();
         }
     }
 }

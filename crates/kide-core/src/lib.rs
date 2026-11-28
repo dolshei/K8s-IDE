@@ -4,6 +4,7 @@ pub mod auth;
 pub mod cluster;
 pub mod connection;
 pub mod discovery;
+pub mod events;
 pub mod kubeconfig;
 pub mod logs;
 pub mod mutate;
