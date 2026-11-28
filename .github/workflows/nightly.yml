@@ -57,3 +57,52 @@ jobs:
       - name: Teardown kind cluster
         if: always()
         run: kind delete cluster --name kide-e2e
+
+  perf-pod-list:
+    name: Perf — Pod list (5 000 pods)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kind
+        uses: helm/kind-action@v1
+        with:
+          install_only: true
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Seed cluster with 5 000 fake pods
+        run: bash scripts/perf/seed.sh
+        env:
+          KIDE_PERF_CLUSTER: kide-perf
+          KIDE_PERF_PODS: "5000"
+          KIDE_PERF_NS: kide-perf
+
+      - name: Measure initial pod-list latency
+        run: |
+          bash scripts/perf/measure.sh --runs 5 | tee perf-results.json
+        env:
+          KIDE_PERF_NS: kide-perf
+
+      - name: Upload perf results
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results-${{ github.run_id }}
+          path: perf-results.json
+          retention-days: 90
+
+      - name: Assert p50 ≤ 2000 ms
+        run: |
+          P50=$(jq '.initial_list_ms.p50' perf-results.json)
+          echo "p50 = ${P50} ms"
+          if [[ "$P50" -gt 2000 ]]; then
+            echo "FAIL: p50 ${P50} ms exceeds 2000 ms threshold" >&2
+            exit 1
+          fi
+          echo "PASS"
+
+      - name: Teardown perf cluster
+        if: always()
+        run: kind delete cluster --name kide-perf
