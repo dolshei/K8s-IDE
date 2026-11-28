@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { RouterView, RouterLink } from 'vue-router';
+import { RouterView, RouterLink, useRouter } from 'vue-router';
+import {
+  useCommandPaletteHotkey,
+  CommandPalette,
+  KeyboardHelp,
+} from './features/navigation';
+import type { PaletteItem } from './features/navigation';
 
 const { t } = useI18n();
 
@@ -20,6 +26,17 @@ const navItems = [
 ] as const;
 
 useSettingsStore();
+useCommandPaletteHotkey();
+
+const router = useRouter();
+const paletteItems = computed<PaletteItem[]>(() => [
+  { id: 'nav-clusters', label: t('nav.clusters'), category: 'Navigation', action: () => router.push('/clusters') },
+  { id: 'nav-workloads', label: t('nav.workloads'), category: 'Navigation', action: () => router.push('/workloads') },
+  { id: 'nav-network', label: t('nav.network'), category: 'Navigation', action: () => router.push('/network') },
+  { id: 'nav-storage', label: t('nav.storage'), category: 'Navigation', action: () => router.push('/storage') },
+  { id: 'nav-config', label: t('nav.config'), category: 'Navigation', action: () => router.push('/config') },
+  { id: 'nav-settings', label: t('nav.settings'), category: 'Navigation', action: () => router.push('/settings') },
+]);
 
 const clusterStore = useClusterStore();
 let unlistenStatus: (() => void) | null = null;
@@ -83,6 +100,8 @@ onUnmounted(() => {
     <main class="main-area">
       <RouterView />
     </main>
+    <CommandPalette :items="paletteItems" />
+    <KeyboardHelp />
   </div>
 </template>
 
