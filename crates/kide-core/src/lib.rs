@@ -3,8 +3,10 @@
 pub mod auth;
 pub mod cluster;
 pub mod connection;
+pub mod discovery;
 pub mod kubeconfig;
 pub mod pods;
+pub mod watch;
 
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

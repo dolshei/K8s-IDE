@@ -151,6 +151,21 @@ function makeMockPods(count: number): ResourceObject[] {
   return Array.from({ length: count }, (_, i) => makeMockPod(i));
 }
 
+// ── Mock event bus ────────────────────────────────────────────────────────────
+
+type ResourceEventPayload =
+  | { type: 'ADDED'; subscriptionId: SubscriptionId; object: ResourceObject }
+  | { type: 'MODIFIED'; subscriptionId: SubscriptionId; object: ResourceObject }
+  | { type: 'DELETED'; subscriptionId: SubscriptionId; uid: string }
+  | { type: 'SYNCED'; subscriptionId: SubscriptionId };
+
+type EventCallback = (event: { payload: ResourceEventPayload }) => void;
+const listeners = new Set<EventCallback>();
+
+function emitEvent(payload: ResourceEventPayload): void {
+  listeners.forEach((cb) => cb({ payload }));
+}
+
 // ── API stubs ────────────────────────────────────────────────────────────────
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -163,9 +178,25 @@ export function getResource(resourceRef: ResourceRef): Promise<ResourceObject | 
   return Promise.resolve(makeMockPod(0));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function subscribeResourceList(_resourceRef: ResourceRef): Promise<SubscriptionId> {
-  return Promise.resolve(`mock-sub-${Date.now()}`);
+export function subscribeResourceList(resourceRef: ResourceRef): Promise<SubscriptionId> {
+  const subId: SubscriptionId = `mock-sub-${Date.now()}`;
+
+  setTimeout(() => {
+    if (resourceRef.kind === 'Pod') {
+      const pods = makeMockPods(5000);
+      for (const pod of pods) {
+        emitEvent({ type: 'ADDED', subscriptionId: subId, object: pod });
+      }
+    } else {
+      const objects = makeMockObjectsForKind(resourceRef.kind);
+      for (const obj of objects) {
+        emitEvent({ type: 'ADDED', subscriptionId: subId, object: obj });
+      }
+    }
+    emitEvent({ type: 'SYNCED', subscriptionId: subId });
+  }, 80);
+
+  return Promise.resolve(subId);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -178,12 +209,42 @@ export function canI(_verb: string, _resourceRef: ResourceRef): Promise<CanIResu
 
 export const resourceEvents = {
   resourceEvent: {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    listen: (_cb: unknown) => Promise.resolve(() => {}),
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    once: (_cb: unknown) => Promise.resolve(() => {}),
+    listen: (cb: EventCallback) => {
+      listeners.add(cb);
+      return Promise.resolve(() => { listeners.delete(cb); });
+    },
+    once: (cb: EventCallback) => {
+      const wrapper: EventCallback = (e) => { cb(e); listeners.delete(wrapper); };
+      listeners.add(wrapper);
+      return Promise.resolve(() => { listeners.delete(wrapper); });
+    },
   },
 };
+
+// ── Mock object factory for non-Pod kinds ─────────────────────────────────────
+
+function makeMockObjectsForKind(kind: string): ResourceObject[] {
+  const count = 15;
+  return Array.from({ length: count }, (_, i) => {
+    const name = `mock-${kind.toLowerCase()}-${String(i).padStart(3, '0')}`;
+    const uid = `uid-${kind.toLowerCase()}-${String(i).padStart(6, '0')}`;
+    const ts = new Date(Date.now() - i * 60000).toISOString();
+    const ns = ['default', 'kube-system', 'monitoring'][i % 3];
+    return {
+      rawJson: JSON.stringify({
+        apiVersion: 'v1',
+        kind,
+        metadata: { name, namespace: ns, uid, resourceVersion: String(i), creationTimestamp: ts },
+      }),
+      name,
+      namespace: ns,
+      uid,
+      resourceVersion: String(i),
+      creationTimestamp: ts,
+      labels: [],
+    };
+  });
+}
 
 /** Exposed for performance tests: returns `count` mock pod objects. */
 export { makeMockPods };

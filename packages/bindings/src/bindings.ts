@@ -124,13 +124,13 @@ export type PrinterColumn = {
 
 export type ResourceEvent = ResourceEvent_Serialize | ResourceEvent_Deserialize;
 
-export type ResourceEvent_Deserialize = { type: "ADDED"; object: ResourceObject_Deserialize } | { type: "MODIFIED"; object: ResourceObject_Deserialize } | { type: "DELETED"; uid: string } | 
+export type ResourceEvent_Deserialize = { type: "ADDED"; subscriptionId: SubscriptionId; object: ResourceObject_Deserialize } | { type: "MODIFIED"; subscriptionId: SubscriptionId; object: ResourceObject_Deserialize } | { type: "DELETED"; subscriptionId: SubscriptionId; uid: string } | 
 /**  Sent once after the initial list is complete. */
-{ type: "SYNCED" };
+{ type: "SYNCED"; subscriptionId: SubscriptionId };
 
-export type ResourceEvent_Serialize = { type: "ADDED"; object: ResourceObject_Serialize } | { type: "MODIFIED"; object: ResourceObject_Serialize } | { type: "DELETED"; uid: string } | 
+export type ResourceEvent_Serialize = { type: "ADDED"; subscriptionId: SubscriptionId; object: ResourceObject_Serialize } | { type: "MODIFIED"; subscriptionId: SubscriptionId; object: ResourceObject_Serialize } | { type: "DELETED"; subscriptionId: SubscriptionId; uid: string } | 
 /**  Sent once after the initial list is complete. */
-{ type: "SYNCED" };
+{ type: "SYNCED"; subscriptionId: SubscriptionId };
 
 /**  Describes a resource kind returned by API discovery. */
 export type ResourceKindInfo = {

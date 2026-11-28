@@ -1,0 +1,106 @@
+<script setup lang="ts">
+import { onMounted } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useResourceStore } from '../stores/resources';
+import ResourceTable from '../components/resource/ResourceTable.vue';
+import type { ResourceObject } from '../api/resource';
+
+const { t } = useI18n();
+const resourceStore = useResourceStore();
+
+onMounted(() => {
+  resourceStore.loadKinds('mock');
+});
+
+function handleRowClick(row: ResourceObject) {
+  // M2-05 will open the detail panel
+  void row;
+}
+</script>
+
+<template>
+  <div class="resources-view">
+    <div class="resources-toolbar">
+      <h2 class="resources-title">
+        {{ t('resource.title') }}
+      </h2>
+      <select
+        class="kind-select"
+        :value="resourceStore.selectedKind?.kind ?? ''"
+        :aria-label="t('resource.selectKind')"
+        @change="(e) => {
+          const val = (e.target as HTMLSelectElement).value;
+          const kind = resourceStore.kinds.find(k => k.kind === val) ?? null;
+          resourceStore.selectKind(kind);
+        }"
+      >
+        <option value="">
+          {{ t('resource.selectKind') }}
+        </option>
+        <option
+          v-for="k in resourceStore.kinds"
+          :key="`${k.group}/${k.kind}`"
+          :value="k.kind"
+        >
+          {{ k.kind }}
+        </option>
+      </select>
+    </div>
+
+    <div class="resources-table-area">
+      <ResourceTable
+        :kind="resourceStore.selectedKind"
+        :rows="resourceStore.rows"
+        :loading="resourceStore.loadState === 'loading'"
+        @row-click="handleRowClick"
+      />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.resources-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.resources-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.resources-title {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.kind-select {
+  font-size: var(--font-size-sm);
+  font-family: var(--font-family);
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-3);
+  height: 28px;
+  cursor: pointer;
+  outline: none;
+}
+
+.kind-select:focus {
+  border-color: var(--color-accent);
+}
+
+.resources-table-area {
+  flex: 1;
+  overflow: hidden;
+}
+</style>

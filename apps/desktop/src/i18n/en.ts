@@ -46,4 +46,13 @@ export default {
     colRestarts: 'Restarts',
     loading: 'Loading…',
   },
+  resource: {
+    title: 'Resources',
+    selectKind: 'Select resource kind',
+    colName: 'Name',
+    colNamespace: 'Namespace',
+    colAge: 'Age',
+    loading: 'Loading…',
+    noRows: 'No resources',
+  },
 };

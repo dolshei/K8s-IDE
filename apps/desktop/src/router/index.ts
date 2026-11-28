@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router';
 import ClustersView from '../views/ClustersView.vue';
 import SettingsView from '../views/SettingsView.vue';
+import ResourcesView from '../views/ResourcesView.vue';
 
 const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
   ? [
@@ -16,6 +17,7 @@ export const router = createRouter({
   routes: [
     { path: '/', redirect: '/clusters' },
     { path: '/clusters', component: ClustersView },
+    { path: '/resources', component: ResourcesView },
     { path: '/settings', component: SettingsView },
     ...devRoutes,
   ],

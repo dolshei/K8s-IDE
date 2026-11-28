@@ -46,4 +46,13 @@ export default {
     colRestarts: '재시작',
     loading: '불러오는 중…',
   },
+  resource: {
+    title: '리소스',
+    selectKind: '리소스 종류 선택',
+    colName: '이름',
+    colNamespace: '네임스페이스',
+    colAge: '경과',
+    loading: '불러오는 중…',
+    noRows: '리소스 없음',
+  },
 };
