@@ -3,6 +3,8 @@
   "version": "0.0.1",
   "identifier": "com.dolshei.k8s-ide",
   "build": {
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build",
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420"
   },
