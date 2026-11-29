@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { clusterApi } from '../api';
 import type { ClusterInfo, ConnectionStatus } from '../api/cluster';
 
@@ -11,8 +11,14 @@ export const useClusterStore = defineStore('cluster', () => {
   const activeClusterId = ref<string | null>(null);
   const loadState = ref<LoadState>('idle');
   const errorMessage = ref<string | null>(null);
+  let pendingFetch: Promise<void> | null = null;
 
-  async function fetchClusters() {
+  /** True once the list is loaded and at least one cluster is registered. */
+  const hasClusters = computed(() => loadState.value === 'loaded' && clusters.value.length > 0);
+  /** True once the list is loaded and nothing is registered yet. */
+  const hasNoClusters = computed(() => loadState.value === 'loaded' && clusters.value.length === 0);
+
+  async function doFetch() {
     loadState.value = 'loading';
     errorMessage.value = null;
     try {
@@ -22,6 +28,21 @@ export const useClusterStore = defineStore('cluster', () => {
       errorMessage.value = err instanceof Error ? err.message : String(err);
       loadState.value = 'error';
     }
+  }
+
+  /** Reloads the cluster list. Concurrent callers share one IPC call. */
+  function fetchClusters(): Promise<void> {
+    if (pendingFetch) return pendingFetch;
+    pendingFetch = doFetch().finally(() => {
+      pendingFetch = null;
+    });
+    return pendingFetch;
+  }
+
+  /** Loads the cluster list only if it has not been loaded yet. */
+  async function ensureLoaded(): Promise<void> {
+    if (loadState.value === 'loaded') return;
+    await fetchClusters();
   }
 
   async function connect(id: string) {
@@ -76,7 +97,10 @@ export const useClusterStore = defineStore('cluster', () => {
     activeClusterId,
     loadState,
     errorMessage,
+    hasClusters,
+    hasNoClusters,
     fetchClusters,
+    ensureLoaded,
     connect,
     disconnect,
     importKubeconfig,

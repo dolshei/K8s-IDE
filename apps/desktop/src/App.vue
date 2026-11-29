@@ -10,6 +10,7 @@ import {
 import TerminalPanel from './features/terminal/TerminalPanel.vue';
 import { CrashReportBanner } from './features/crash-report';
 import { UpdateBanner } from './features/updater';
+import ClusterGate from './features/clusters/ClusterGate.vue';
 import type { PaletteItem } from './features/navigation';
 
 const { t } = useI18n();
@@ -110,7 +111,15 @@ onUnmounted(() => {
       <UpdateBanner />
       <CrashReportBanner />
       <main class="main-content">
-        <RouterView />
+        <RouterView v-slot="{ Component, route }">
+          <ClusterGate v-if="route.meta.requiresCluster">
+            <component :is="Component" />
+          </ClusterGate>
+          <component
+            :is="Component"
+            v-else
+          />
+        </RouterView>
       </main>
       <TerminalPanel />
     </div>

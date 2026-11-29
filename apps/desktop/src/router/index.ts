@@ -7,6 +7,15 @@ import EventsView from '../views/EventsView.vue';
 import HelmView from '../views/HelmView.vue';
 import { RESOURCE_CATEGORIES } from '../features/resources/categories';
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Screen needs a registered cluster; without one a registration notice is shown instead. */
+    requiresCluster?: boolean;
+  }
+}
+
+const requiresCluster = { requiresCluster: true } as const;
+
 const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
   ? [
       {
@@ -21,17 +30,18 @@ export const router = createRouter({
   routes: [
     { path: '/', redirect: '/clusters' },
     { path: '/clusters', component: ClustersView },
-    { path: '/resources', component: ResourcesView },
+    { path: '/resources', component: ResourcesView, meta: requiresCluster },
     ...RESOURCE_CATEGORIES.map(
       (category): RouteRecordRaw => ({
         path: `/${category}`,
         component: ResourcesView,
         props: { category },
+        meta: requiresCluster,
       }),
     ),
-    { path: '/portforward', component: PortForwardView },
-    { path: '/events', component: EventsView },
-    { path: '/helm', component: HelmView },
+    { path: '/portforward', component: PortForwardView, meta: requiresCluster },
+    { path: '/events', component: EventsView, meta: requiresCluster },
+    { path: '/helm', component: HelmView, meta: requiresCluster },
     { path: '/settings', component: SettingsView },
     ...devRoutes,
   ],

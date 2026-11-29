@@ -1,15 +1,27 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { usePodStore } from '../stores/pod';
+import { useClusterStore } from '../stores/cluster';
 import ClusterList from '../features/clusters/ClusterList.vue';
+import ClusterHelpDialog from '../features/clusters/ClusterHelpDialog.vue';
 
 const { t } = useI18n();
 const podStore = usePodStore();
+const clusterStore = useClusterStore();
+const helpOpen = ref(false);
 
-onMounted(() => {
-  podStore.fetchPods(null);
-});
+// Pods can only be listed once a cluster is registered. Without one the
+// cluster list shows a registration notice and no pod call is made.
+// ClusterList loads the cluster list on mount.
+watch(
+  () => clusterStore.hasClusters,
+  (hasClusters) => {
+    if (hasClusters) void podStore.fetchPods(null);
+    else podStore.clear();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -19,7 +31,10 @@ onMounted(() => {
     <ClusterList />
 
     <!-- Pod list -->
-    <section class="pod-section">
+    <section
+      v-if="clusterStore.hasClusters"
+      class="pod-section"
+    >
       <h3 class="section-title">
         {{ t('pod.title') }}
       </h3>
@@ -31,12 +46,33 @@ onMounted(() => {
         {{ t('pod.loading') }}
       </p>
 
-      <p
+      <div
         v-else-if="podStore.loadState === 'error'"
-        class="status-msg error"
+        class="pod-error"
+        role="alert"
       >
-        {{ t('pod.loadError') }}: {{ podStore.errorMessage }}
-      </p>
+        <p class="status-msg error">
+          {{ t('pod.loadError') }}
+        </p>
+        <p class="status-msg">
+          {{ t('clusterGuide.podLoadHint') }}
+          <button
+            class="link-btn"
+            type="button"
+            :aria-label="t('clusterGuide.helpAria')"
+            @click="helpOpen = true"
+          >
+            {{ t('clusterGuide.help') }}
+          </button>
+        </p>
+        <details
+          v-if="podStore.errorMessage"
+          class="error-details"
+        >
+          <summary>{{ t('clusterGuide.errorDetails') }}</summary>
+          <pre>{{ podStore.errorMessage }}</pre>
+        </details>
+      </div>
 
       <p
         v-else-if="podStore.loadState === 'loaded' && podStore.pods.length === 0"
@@ -80,6 +116,11 @@ onMounted(() => {
         </tbody>
       </table>
     </section>
+
+    <ClusterHelpDialog
+      :open="helpOpen"
+      @close="helpOpen = false"
+    />
   </div>
 </template>
 
@@ -114,6 +155,49 @@ onMounted(() => {
 
 .status-msg.error {
   color: var(--color-error);
+}
+
+.pod-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.link-btn {
+  margin-left: var(--space-1);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: var(--color-accent-hover);
+}
+
+.error-details {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.error-details summary {
+  cursor: pointer;
+}
+
+.error-details pre {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-surface);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .pod-table {
