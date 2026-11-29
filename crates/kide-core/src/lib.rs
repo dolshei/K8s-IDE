@@ -4,10 +4,13 @@ pub mod auth;
 pub mod cluster;
 pub mod connection;
 pub mod discovery;
+pub mod events;
+pub mod helm;
 pub mod kubeconfig;
 pub mod logs;
 pub mod mutate;
 pub mod pods;
+pub mod portforward;
 pub mod watch;
 
 pub fn version() -> &'static str {
