@@ -28,7 +28,7 @@ K8s IDE는 로컬 kubeconfig를 그대로 사용합니다. 별도 로그인이�
 
 **최초 실행 시:**
 1. 앱을 실행하면 왼쪽 사이드바에 **클러스터** 화면이 열립니다.
-2. `~/.kube/config` 또는 `KUBECONFIG` 환경 변수에 설정된 클러스터가 자동으로 감지됩니다.
+2. 앱 시작 시 `KUBECONFIG` 환경 변수에 설정된 파일(없으면 `~/.kube/config`)의 클러스터가 자동으로 감지됩니다.
 3. 원하는 클러스터를 선택해 연결합니다.
 
 ---
@@ -37,14 +37,15 @@ K8s IDE는 로컬 kubeconfig를 그대로 사용합니다. 별도 로그인이�
 
 ### 자동 감지
 
-앱 시작 시 `~/.kube/config`와 `KUBECONFIG`에 정의된 모든 컨텍스트를 자동으로 목록에 표시합니다.  
-kubeconfig 파일이 변경되면 목록이 자동으로 갱신됩니다.
+앱 시작 시 `KUBECONFIG`에 지정된 파일들(없으면 `~/.kube/config`)의 모든 컨텍스트를 자동으로 목록에 추가합니다.  
+감지는 시작할 때 한 번 수행됩니다. 실행 중 새 컨텍스트를 추가했다면 앱을 다시 시작하거나 수동으로 가져오세요. 기존 컨텍스트의 내용(토큰 등) 변경은 다음 연결 때 반영됩니다.  
+macOS에서 Finder·Dock으로 실행하면 셸의 `KUBECONFIG`를 받지 않으므로 `~/.kube/config`만 감지됩니다.
 
 ### 수동 가져오기
 
 다른 경로의 kubeconfig를 추가하려면:
 1. **클러스터 추가** 버튼을 클릭합니다.
-2. kubeconfig 파일 경로를 입력하거나 파일 선택 대화상자에서 선택합니다.
+2. kubeconfig 파일 경로를 입력합니다. `~/.kube/prod.yaml` 같은 홈 폴더 표기, `$HOME`·`%USERPROFILE%` 같은 환경 변수, 따옴표로 감싼 경로도 사용할 수 있습니다.
 3. **가져오기**를 클릭합니다.
 
 ### 연결 / 연결 해제
@@ -236,6 +237,8 @@ kubeconfig 파일이 변경되면 목록이 자동으로 갱신됩니다.
 - kubeconfig 경로가 올바른지 확인합니다 (`~/.kube/config` 또는 `KUBECONFIG`).
 - 클러스터 API 서버 주소와 인증 정보가 유효한지 확인합니다 (`kubectl cluster-info`).
 - 방화벽·VPN 설정을 확인합니다.
+- 프록시를 거쳐야 하면 kubeconfig의 `proxy-url` 또는 `HTTPS_PROXY` 환경 변수를 사용합니다. 직접 연결되는 서버라면 `NO_PROXY`에 서버 주소를 넣습니다.
+- exec 인증 플러그인을 찾지 못하면(`unable to run auth exec`) 플러그인을 PATH 폴더(macOS는 `/usr/local/bin`, `/opt/homebrew/bin` 등)에 두거나 kubeconfig의 `command`를 절대 경로로 지정합니다.
 
 ### 리소스 목록이 비어 있음
 

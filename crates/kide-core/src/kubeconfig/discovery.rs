@@ -24,6 +24,13 @@ pub fn discover_paths() -> Vec<PathBuf> {
     }
 }
 
+/// Like [`discover_paths`], but keeps only paths that point to an existing file.
+///
+/// Used to auto-import kubeconfigs at app start-up.
+pub fn discover_existing() -> Vec<PathBuf> {
+    discover_paths().into_iter().filter(|p| p.is_file()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

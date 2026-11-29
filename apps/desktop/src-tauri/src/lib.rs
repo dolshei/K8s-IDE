@@ -1,5 +1,6 @@
 pub mod commands;
 mod ipc;
+mod path_env;
 mod state;
 
 use ipc::cluster::{ClusterId, ClusterStatusChanged, ConnectionStatus};
@@ -11,6 +12,9 @@ use tauri_specta::Event;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Must run before any thread is spawned (it updates PATH).
+    path_env::repair();
+
     let ipc = ipc::builder();
 
     let app = tauri::Builder::default()
@@ -50,6 +54,9 @@ pub fn run() {
                     events_watch_manager: state::EventsWatchManager::new(),
                 })
             })?;
+
+            // Pick up kubeconfigs from KUBECONFIG / ~/.kube/config before the UI lists clusters.
+            tauri::async_runtime::block_on(ipc::cluster::auto_import_discovered(&app_state.repo));
 
             // Relay connection-manager status events to the frontend.
             let mut rx = app_state.connection.subscribe();

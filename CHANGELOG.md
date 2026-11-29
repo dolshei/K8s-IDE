@@ -11,6 +11,15 @@
 - 충돌 보고서 배너: 비정상 종료 감지 후 재시작 시 알림 표시 (M6-04)
 - 업데이트 채널 설정: 환경 설정에서 stable/beta 선택 가능 (M6-02)
 
+### 수정
+- kubeconfig 자동 감지: 앱 시작 시 `KUBECONFIG`(없으면 `~/.kube/config`)의 컨텍스트를 자동으로 가져옴
+- 가져오기 경로에서 `~`, 환경 변수(`$VAR`, `${VAR}`, `%VAR%`), 앞뒤 따옴표를 처리
+- 붙여 넣기로 가져온 kubeconfig를 앱 데이터 폴더에 저장해 연결이 실패하던 문제 수정
+- 다시 가져올 때 클러스터 색상·즐겨찾기가 초기화되던 문제 수정
+- 프록시 지원: kubeconfig `proxy-url`(http·https·socks5), `HTTPS_PROXY`, `NO_PROXY`
+- OIDC auth-provider의 id-token 자동 갱신 지원
+- macOS에서 Finder로 실행할 때 PATH를 보정해 exec 인증 플러그인·`helm`을 찾도록 수정
+
 ### 문서
 - 폐쇄망 클러스터 연결 가이드 추가: `docs/guides/airgap-kubeconfig-guide.html`
 
