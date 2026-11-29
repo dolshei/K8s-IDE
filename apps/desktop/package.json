@@ -13,9 +13,10 @@
   },
   "dependencies": {
     "@kide/bindings": "workspace:*",
+    "@kide/ui": "workspace:*",
     "@tanstack/vue-table": "^9.3.1",
     "@tanstack/vue-virtual": "^3.13.54",
-    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/api": "2.13.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "monaco-editor": "^0.58.0",
