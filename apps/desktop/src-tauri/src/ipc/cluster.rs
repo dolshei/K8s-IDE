@@ -104,6 +104,56 @@ pub async fn list_clusters(state: State<'_, AppState>) -> Result<Vec<ClusterInfo
         .map_err(|e| e.to_string())
 }
 
+/// Directory where kubeconfig text pasted into the app is stored.
+fn inline_kubeconfig_dir() -> std::path::PathBuf {
+    dirs::data_dir()
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+        .join("kide")
+        .join("kubeconfigs")
+}
+
+/// Persist imported entries, keeping the user's colour/favourite for
+/// clusters that were already known.
+pub(crate) async fn save_entries(
+    repo: &kide_store::cluster_repo::ClusterRepository,
+    entries: Vec<kide_core::kubeconfig::ImportEntry>,
+) -> Result<Vec<ClusterId>, String> {
+    let mut imported = Vec::new();
+    for entry in entries {
+        let existing = repo.get(&entry.cluster_id.0).await.map_err(|e| e.to_string())?;
+        let (color, favorite) = existing.map(|r| (r.color, r.favorite)).unwrap_or((None, false));
+        let record = kide_store::cluster_repo::ClusterRecord {
+            id: entry.cluster_id.0.clone(),
+            name: entry.context_name.clone(),
+            server: entry.server_url,
+            auth_kind: core_auth_to_store(entry.auth_kind),
+            color,
+            favorite,
+            kubeconfig_path: entry.source_path.to_string_lossy().into_owned(),
+            context_name: entry.context_name,
+        };
+        repo.upsert(&record).await.map_err(|e| e.to_string())?;
+        imported.push(ClusterId(entry.cluster_id.0));
+    }
+    Ok(imported)
+}
+
+/// Import every kubeconfig found via `KUBECONFIG` or `~/.kube/config`.
+///
+/// Called once at start-up. Failures are logged and skipped so a broken
+/// kubeconfig never prevents the app from starting.
+pub(crate) async fn auto_import_discovered(repo: &kide_store::cluster_repo::ClusterRepository) {
+    for path in kide_core::kubeconfig::discover_existing() {
+        match kide_core::kubeconfig::import_from_path(&path) {
+            Ok(entries) => match save_entries(repo, entries).await {
+                Ok(ids) => tracing::info!(path = %path.display(), count = ids.len(), "auto-imported kubeconfig"),
+                Err(e) => tracing::warn!(path = %path.display(), error = %e, "failed to save auto-imported kubeconfig"),
+            },
+            Err(e) => tracing::warn!(path = %path.display(), error = %e, "failed to auto-import kubeconfig"),
+        }
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn import_kubeconfig(
@@ -112,34 +162,22 @@ pub async fn import_kubeconfig(
     state: State<'_, AppState>,
 ) -> Result<Vec<ClusterId>, String> {
     let entries = if let Some(p) = path {
-        let pb = std::path::PathBuf::from(&p);
+        let pb = kide_core::kubeconfig::normalize_input_path(&p);
         kide_core::kubeconfig::import_from_path(&pb).map_err(|e| e.to_string())?
     } else if let Some(yaml) = text {
-        let placeholder = dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("."))
-            .join("kide")
-            .join("inline-kubeconfig.yaml");
-        kide_core::kubeconfig::import_from_yaml(&yaml, &placeholder).map_err(|e| e.to_string())?
+        // Validate first so an invalid paste never leaves a file behind.
+        let placeholder = inline_kubeconfig_dir().join("inline.yaml");
+        kide_core::kubeconfig::import_from_yaml(&yaml, &placeholder).map_err(|e| e.to_string())?;
+        // Connecting re-reads the kubeconfig from disk, so store the pasted
+        // text as a file and import from there.
+        let stored = kide_core::kubeconfig::store_inline_kubeconfig(&yaml, &inline_kubeconfig_dir())
+            .map_err(|e| e.to_string())?;
+        kide_core::kubeconfig::import_from_path(&stored).map_err(|e| e.to_string())?
     } else {
         return Err("either 'path' or 'text' must be provided".to_string());
     };
 
-    let mut imported = Vec::new();
-    for entry in entries {
-        let record = kide_store::cluster_repo::ClusterRecord {
-            id: entry.cluster_id.0.clone(),
-            name: entry.context_name.clone(),
-            server: entry.server_url,
-            auth_kind: core_auth_to_store(entry.auth_kind),
-            color: None,
-            favorite: false,
-            kubeconfig_path: entry.source_path.to_string_lossy().into_owned(),
-            context_name: entry.context_name,
-        };
-        state.repo.upsert(&record).await.map_err(|e| e.to_string())?;
-        imported.push(ClusterId(entry.cluster_id.0));
-    }
-    Ok(imported)
+    save_entries(&state.repo, entries).await
 }
 
 #[tauri::command]

@@ -5,7 +5,12 @@
 //! changes are broadcast so the Tauri IPC layer can relay them to the
 //! frontend as events.
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use kube::config::{KubeConfigOptions, Kubeconfig};
 use kube::{Client, Config};
@@ -116,13 +121,7 @@ impl ConnectionManager {
             status: ConnectionStatus::Connecting,
         });
 
-        let kubeconfig = Kubeconfig::read_from(&kubeconfig_path)?;
-        let opts = KubeConfigOptions {
-            context: Some(context_name.clone()),
-            ..Default::default()
-        };
-        let config = Config::from_custom_kubeconfig(kubeconfig, &opts).await?;
-        let client = Arc::new(Client::try_from(config)?);
+        let client = Arc::new(build_client(&kubeconfig_path, &context_name).await?);
 
         let cancel = CancellationToken::new();
         {
@@ -167,6 +166,20 @@ impl Default for ConnectionManager {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Build a kube `Client` for one context of a kubeconfig file.
+///
+/// The file is re-read on every call so edits (e.g. a renewed token) take
+/// effect on the next connect.
+pub async fn build_client(kubeconfig_path: &Path, context_name: &str) -> Result<Client, ConnectionError> {
+    let kubeconfig = Kubeconfig::read_from(kubeconfig_path)?;
+    let opts = KubeConfigOptions {
+        context: Some(context_name.to_owned()),
+        ..Default::default()
+    };
+    let config = Config::from_custom_kubeconfig(kubeconfig, &opts).await?;
+    Ok(Client::try_from(config)?)
 }
 
 async fn health_check_loop(
@@ -257,6 +270,36 @@ mod tests {
         };
         let s2 = s1.clone();
         assert_eq!(s1, s2);
+    }
+
+    fn kubeconfig_with_proxy(dir: &Path, proxy: &str) -> PathBuf {
+        let path = dir.join("config");
+        let yaml = format!(
+            "apiVersion: v1\nkind: Config\nclusters:\n- name: c\n  cluster:\n    server: https://10.0.0.1:6443\n    proxy-url: {proxy}\nusers:\n- name: u\n  user:\n    token: t\ncontexts:\n- name: ctx\n  context:\n    cluster: c\n    user: u\ncurrent-context: ctx\n"
+        );
+        std::fs::write(&path, yaml).unwrap();
+        path
+    }
+
+    #[tokio::test]
+    async fn build_client_accepts_http_proxy_url() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = kubeconfig_with_proxy(dir.path(), "http://proxy.corp.local:3128");
+        assert!(build_client(&path, "ctx").await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn build_client_accepts_socks5_proxy_url() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = kubeconfig_with_proxy(dir.path(), "socks5://proxy.corp.local:1080");
+        assert!(build_client(&path, "ctx").await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn build_client_reports_missing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = build_client(&dir.path().join("nope"), "ctx").await.err();
+        assert!(matches!(err, Some(ConnectionError::Kubeconfig(_))));
     }
 
     #[tokio::test]
