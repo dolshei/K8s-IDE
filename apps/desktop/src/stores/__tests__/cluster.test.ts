@@ -145,4 +145,78 @@ describe('useClusterStore', () => {
     expect(cluster?.color).toBe('#ff0000');
     expect(cluster?.favorite).toBe(true);
   });
+
+  it('hasNoClusters — 목록을 불러오기 전에는 false', async () => {
+    const { useClusterStore } = await import('../cluster');
+    const store = useClusterStore();
+
+    expect(store.loadState).toBe('idle');
+    expect(store.hasNoClusters).toBe(false);
+    expect(store.hasClusters).toBe(false);
+  });
+
+  it('hasNoClusters — 등록된 클러스터가 없으면 true', async () => {
+    const { useClusterStore } = await import('../cluster');
+    const store = useClusterStore();
+    mockListClusters.mockResolvedValue([]);
+
+    await store.fetchClusters();
+
+    expect(store.hasNoClusters).toBe(true);
+    expect(store.hasClusters).toBe(false);
+  });
+
+  it('hasClusters — 클러스터가 하나 이상이면 true', async () => {
+    const { useClusterStore } = await import('../cluster');
+    const store = useClusterStore();
+    mockListClusters.mockResolvedValue([makeCluster('a')]);
+
+    await store.fetchClusters();
+
+    expect(store.hasClusters).toBe(true);
+    expect(store.hasNoClusters).toBe(false);
+  });
+
+  it('hasNoClusters — 목록 조회 오류는 미등록으로 보지 않음', async () => {
+    const { useClusterStore } = await import('../cluster');
+    const store = useClusterStore();
+    mockListClusters.mockRejectedValue(new Error('DB error'));
+
+    await store.fetchClusters();
+
+    expect(store.hasNoClusters).toBe(false);
+  });
+
+  it('removeCluster — 마지막 클러스터를 지우면 hasNoClusters가 true', async () => {
+    const { useClusterStore } = await import('../cluster');
+    const store = useClusterStore();
+    mockListClusters.mockResolvedValue([makeCluster('a')]);
+    mockRemoveCluster.mockResolvedValue(null);
+
+    await store.fetchClusters();
+    await store.removeCluster('a');
+
+    expect(store.hasNoClusters).toBe(true);
+  });
+
+  it('ensureLoaded — 동시에 호출해도 IPC는 한 번만 호출', async () => {
+    const { useClusterStore } = await import('../cluster');
+    const store = useClusterStore();
+    mockListClusters.mockResolvedValue([]);
+
+    await Promise.all([store.ensureLoaded(), store.ensureLoaded(), store.fetchClusters()]);
+
+    expect(mockListClusters).toHaveBeenCalledTimes(1);
+  });
+
+  it('ensureLoaded — 이미 불러왔으면 다시 호출하지 않음', async () => {
+    const { useClusterStore } = await import('../cluster');
+    const store = useClusterStore();
+    mockListClusters.mockResolvedValue([makeCluster('a')]);
+
+    await store.ensureLoaded();
+    await store.ensureLoaded();
+
+    expect(mockListClusters).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,20 +1,45 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { useClusterStore } from '../../stores/cluster';
 import ClusterCard from './ClusterCard.vue';
+import ClusterHelpDialog from './ClusterHelpDialog.vue';
+import ClusterRequiredNotice from './ClusterRequiredNotice.vue';
+import { wantsAddCluster, withoutAddCluster } from './addClusterQuery';
 
 const { t } = useI18n();
 const store = useClusterStore();
+const route = useRoute();
+const router = useRouter();
 
 const showImport = ref(false);
 const importPath = ref('');
 const importError = ref<string | null>(null);
 const importing = ref(false);
+const helpOpen = ref(false);
+const importInput = ref<HTMLInputElement | null>(null);
 
 onMounted(() => {
-  if (store.loadState === 'idle') store.fetchClusters();
+  void store.ensureLoaded();
 });
+
+async function openImportForm() {
+  showImport.value = true;
+  await nextTick();
+  importInput.value?.focus();
+}
+
+// Other screens link here with ?addCluster=1 to open the import form.
+watch(
+  () => route.query,
+  (query) => {
+    if (!wantsAddCluster(query)) return;
+    void openImportForm();
+    void router.replace({ query: withoutAddCluster(query) });
+  },
+  { immediate: true },
+);
 
 async function doImport() {
   if (!importPath.value.trim()) return;
@@ -38,12 +63,24 @@ async function doImport() {
       <h3 class="section-title">
         {{ t('nav.clusters') }}
       </h3>
-      <button
-        class="btn-add"
-        @click="showImport = !showImport"
-      >
-        + {{ t('cluster.addCluster') }}
-      </button>
+      <div class="header-actions">
+        <button
+          class="btn-add"
+          type="button"
+          :aria-label="t('clusterGuide.helpAria')"
+          @click="helpOpen = true"
+        >
+          ? {{ t('clusterGuide.help') }}
+        </button>
+        <button
+          class="btn-add"
+          type="button"
+          :aria-expanded="showImport"
+          @click="showImport ? (showImport = false) : openImportForm()"
+        >
+          + {{ t('cluster.addCluster') }}
+        </button>
+      </div>
     </div>
 
     <!-- Import form -->
@@ -52,6 +89,7 @@ async function doImport() {
       class="import-form"
     >
       <input
+        ref="importInput"
         v-model="importPath"
         class="import-input"
         :placeholder="t('cluster.kubeconfigPathHint')"
@@ -87,13 +125,8 @@ async function doImport() {
       {{ store.errorMessage }}
     </p>
 
-    <!-- Empty state -->
-    <p
-      v-else-if="store.clusters.length === 0"
-      class="status-msg"
-    >
-      {{ t('cluster.noCluster') }}
-    </p>
+    <!-- Empty state: explain how to register a cluster -->
+    <ClusterRequiredNotice v-else-if="store.clusters.length === 0" />
 
     <!-- Cluster cards -->
     <div
@@ -106,6 +139,11 @@ async function doImport() {
         :cluster="cluster"
       />
     </div>
+
+    <ClusterHelpDialog
+      :open="helpOpen"
+      @close="helpOpen = false"
+    />
   </section>
 </template>
 
@@ -127,6 +165,11 @@ async function doImport() {
   color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.header-actions {
+  display: flex;
+  gap: var(--space-2);
 }
 
 .btn-add {
