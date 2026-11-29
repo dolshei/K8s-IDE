@@ -92,6 +92,13 @@ export const commands = {
 	helmUninstall: (clusterId: string, namespace: string, releaseName: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("helm_uninstall", { clusterId, namespace, releaseName }, options),
 	/**  Upgrade (or install) a Helm release. */
 	helmUpgrade: (params: HelmUpgradeParams_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<HelmRelease>("helm_upgrade", { params }, options),
+	/**
+	 *  Returns the crash report from the previous session, or `None` if the
+	 *  previous session exited cleanly.
+	 */
+	crashReportCheck: (options?: InvokeOptions) => __TAURI_INVOKE<CrashReport | null>("crash_report_check", undefined, options),
+	/**  Clears the crash report so it is not shown again on the next launch. */
+	crashReportClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("crash_report_clear", undefined, options),
 };
 
 /** Events */
@@ -155,6 +162,12 @@ export type ClusterStatusChanged = {
 };
 
 export type ConnectionStatus = { type: "Disconnected" } | { type: "Connecting" } | { type: "Connected"; version: string } | { type: "Error"; code: string; message: string };
+
+export type CrashReport = {
+	startedAt: string,
+	version: string,
+	os: string,
+};
 
 /**  A single changed field returned by dry-run diff. */
 export type DiffEntry = DiffEntry_Serialize | DiffEntry_Deserialize;

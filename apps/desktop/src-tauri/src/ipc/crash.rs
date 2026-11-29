@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{Manager, State};
-
-use crate::state::AppState;
+use tauri::Manager;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -34,9 +32,6 @@ pub fn crash_report_check(app: tauri::AppHandle) -> Option<CrashReport> {
 #[tauri::command]
 #[specta::specta]
 pub fn crash_report_clear(app: tauri::AppHandle) -> Result<(), String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?;
+    let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     kide_core::crash_report::clear_marker(&data_dir).map_err(|e| e.to_string())
 }
