@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useActiveClusterId } from '../composables/useActiveClusterId';
 import { useHelmStore } from '../stores/helm';
 import { useNavigationStore, NamespaceFilter } from '../features/navigation';
 import { HelmReleasesTable } from '../features/helm';
@@ -10,10 +11,10 @@ const { t } = useI18n();
 const helmStore = useHelmStore();
 const navStore = useNavigationStore();
 
-const CLUSTER_ID = 'mock';
+const clusterId = useActiveClusterId();
 
 const selectedNamespaces = computed(
-  () => navStore.selectedNamespacesByCluster[CLUSTER_ID] ?? [],
+  () => navStore.selectedNamespacesByCluster[clusterId.value] ?? [],
 );
 
 const availableNamespaces = computed<string[]>(() => {
@@ -30,7 +31,7 @@ const filteredReleases = computed<HelmRelease[]>(() => {
 });
 
 async function refresh() {
-  await helmStore.load(CLUSTER_ID, null);
+  await helmStore.load(clusterId.value, null);
 }
 
 async function handleUninstall(release: HelmRelease) {
@@ -43,7 +44,7 @@ async function handleUninstall(release: HelmRelease) {
 }
 
 onMounted(() => {
-  helmStore.load(CLUSTER_ID, null);
+  helmStore.load(clusterId.value, null);
 });
 
 onUnmounted(() => {
@@ -57,7 +58,7 @@ onUnmounted(() => {
     <div class="helm-toolbar">
       <h1 class="helm-title">{{ t('helm.title') }}</h1>
       <NamespaceFilter
-        :cluster-id="CLUSTER_ID"
+        :cluster-id="clusterId"
         :available-namespaces="availableNamespaces"
       />
       <button

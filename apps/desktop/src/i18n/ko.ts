@@ -85,6 +85,17 @@ export default {
     airgapTitle: '폐쇄망에서 사용한다면',
     airgapBody: '설치 파일 반입, kubeconfig 준비, 인증 방식별 지원 현황, 오류별 해결 방법은 폐쇄망 클러스터 연결 가이드({doc})를 참고해 주세요.',
   },
+  activeCluster: {
+    label: '사용 중인 클러스터',
+    inUse: '사용 중',
+    use: '이 클러스터 사용',
+    switch: '사용할 클러스터 선택',
+    none: '선택 안 됨',
+    connectTitle: '연결된 클러스터가 없습니다',
+    connectingTitle: '{name}에 연결하는 중…',
+    connectDesc: '이 화면은 사용 중인 클러스터의 데이터를 보여 줍니다. 아래에서 클러스터를 연결하면 그 클러스터가 사용 중인 클러스터가 됩니다.',
+    podsNeedConnection: '클러스터를 연결하면 그 클러스터의 파드 목록이 여기에 표시됩니다.',
+  },
   settings: {
     title: '환경 설정',
     sectionAppearance: '화면',

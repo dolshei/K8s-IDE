@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { usePodStore } from '../stores/pod';
 import { useClusterStore } from '../stores/cluster';
@@ -11,17 +11,20 @@ const podStore = usePodStore();
 const clusterStore = useClusterStore();
 const helpOpen = ref(false);
 
-// Pods can only be listed once a cluster is registered. Without one the
-// cluster list shows a registration notice and no pod call is made.
+// Pods are listed only for the active cluster while it is connected.
 // ClusterList loads the cluster list on mount.
 watch(
-  () => clusterStore.hasClusters,
-  (hasClusters) => {
-    if (hasClusters) void podStore.fetchPods(null);
-    else podStore.clear();
+  () => clusterStore.connectedActiveId,
+  (id) => {
+    if (id) void podStore.watchCluster(id);
+    else void podStore.clear();
   },
   { immediate: true },
 );
+
+onUnmounted(() => {
+  void podStore.clear();
+});
 </script>
 
 <template>
@@ -37,10 +40,20 @@ watch(
     >
       <h3 class="section-title">
         {{ t('pod.title') }}
+        <template v-if="clusterStore.connectedActiveId && clusterStore.activeCluster">
+          · {{ clusterStore.activeCluster.name }}
+        </template>
       </h3>
 
       <p
-        v-if="podStore.loadState === 'loading'"
+        v-if="!clusterStore.connectedActiveId"
+        class="status-msg"
+      >
+        {{ t('activeCluster.podsNeedConnection') }}
+      </p>
+
+      <p
+        v-else-if="podStore.loadState === 'loading'"
         class="status-msg"
       >
         {{ t('pod.loading') }}

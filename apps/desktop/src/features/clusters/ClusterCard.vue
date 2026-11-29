@@ -25,6 +25,13 @@ const statusLabel = computed(() => {
 
 const isConnected = computed(() => status.value.type === 'Connected');
 const isConnecting = computed(() => status.value.type === 'Connecting');
+/** API server gitVersion already starts with "v" (e.g. v1.30.2); add it only when missing. */
+const versionLabel = computed(() => {
+  if (status.value.type !== 'Connected') return '';
+  const v = status.value.version;
+  return v.startsWith('v') ? v : `v${v}`;
+});
+const isSelected = computed(() => store.activeClusterId === props.cluster.id);
 
 function toggle() {
   if (isConnected.value) {
@@ -38,7 +45,7 @@ function toggle() {
 <template>
   <div
     class="cluster-card"
-    :class="{ 'is-active': isConnected }"
+    :class="{ 'is-active': isSelected }"
     :style="cluster.color ? { '--cluster-color': cluster.color } : {}"
   >
     <div class="cluster-color-bar" />
@@ -48,6 +55,12 @@ function toggle() {
         <span class="cluster-name">{{ cluster.name }}</span>
         <span :class="['status-badge', `status-${status.type.toLowerCase()}`]">
           {{ statusLabel }}
+        </span>
+        <span
+          v-if="isSelected"
+          class="active-badge"
+        >
+          {{ t('activeCluster.inUse') }}
         </span>
       </div>
 
@@ -60,7 +73,7 @@ function toggle() {
         v-if="status.type === 'Connected'"
         class="cluster-version"
       >
-        v{{ (status as { type: 'Connected'; version: string }).version }}
+        {{ versionLabel }}
       </div>
 
       <div
@@ -73,6 +86,15 @@ function toggle() {
 
     <div class="cluster-actions">
       <button
+        v-if="isConnected && !isSelected"
+        class="btn-connect"
+        type="button"
+        @click="store.selectCluster(cluster.id)"
+      >
+        {{ t('activeCluster.use') }}
+      </button>
+      <button
+        type="button"
         class="btn-connect"
         :disabled="isConnecting"
         @click="toggle"
@@ -176,6 +198,17 @@ function toggle() {
   flex-shrink: 0;
 }
 
+.active-badge {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  color: var(--color-accent);
+}
+
 .status-connected {
   background: color-mix(in srgb, var(--color-success) 15%, transparent);
   color: var(--color-success);
@@ -199,6 +232,7 @@ function toggle() {
 .cluster-actions {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   padding: var(--space-3);
 }
 

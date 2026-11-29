@@ -11,6 +11,7 @@ import TerminalPanel from './features/terminal/TerminalPanel.vue';
 import { CrashReportBanner } from './features/crash-report';
 import { UpdateBanner } from './features/updater';
 import ClusterGate from './features/clusters/ClusterGate.vue';
+import ActiveClusterIndicator from './features/clusters/ActiveClusterIndicator.vue';
 import type { PaletteItem } from './features/navigation';
 
 const { t } = useI18n();
@@ -74,6 +75,7 @@ onUnmounted(() => {
       <div class="sidebar-header">
         <span class="app-name">{{ t('app.name') }}</span>
       </div>
+      <ActiveClusterIndicator />
       <ul
         class="nav-list"
         role="list"
@@ -112,8 +114,15 @@ onUnmounted(() => {
       <CrashReportBanner />
       <main class="main-content">
         <RouterView v-slot="{ Component, route }">
-          <ClusterGate v-if="route.meta.requiresCluster">
-            <component :is="Component" />
+          <ClusterGate
+            v-if="route.meta.requiresCluster"
+            v-slot="{ clusterId }"
+          >
+            <!-- Remount the screen when the active cluster changes. -->
+            <component
+              :is="Component"
+              :key="clusterId"
+            />
           </ClusterGate>
           <component
             :is="Component"
