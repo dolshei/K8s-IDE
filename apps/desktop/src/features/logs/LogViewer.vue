@@ -11,6 +11,15 @@ const store = useLogsStore();
 
 const parentRef = ref<HTMLElement | null>(null);
 
+// Cache rendered HTML by line id; lines are immutable once added.
+const htmlCache = new Map<number, string>();
+watch(
+  () => store.lines.length,
+  (len, prevLen) => {
+    if (len < (prevLen ?? 0)) htmlCache.clear();
+  },
+);
+
 const rowVirtualizer = useVirtualizer(
   computed(() => ({
     count: store.filteredLines.length,
@@ -35,7 +44,11 @@ watch(
 );
 
 function renderLine(line: LogLine): string {
-  return ansiToHtml(line.raw);
+  const cached = htmlCache.get(line.id);
+  if (cached !== undefined) return cached;
+  const html = ansiToHtml(line.raw);
+  htmlCache.set(line.id, html);
+  return html;
 }
 
 function formatTs(ts: string): string {

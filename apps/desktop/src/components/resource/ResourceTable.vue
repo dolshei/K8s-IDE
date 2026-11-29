@@ -15,6 +15,22 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ResourceKindInfo, ResourceObject } from '../../api/resource';
 
+// Parse cache: keyed by object identity; invalidated automatically when
+// ResourceObject is replaced after a MODIFIED event (shallowRef semantics).
+const parsedJsonCache = new WeakMap<ResourceObject, Record<string, unknown>>();
+
+function getParsed(r: ResourceObject): Record<string, unknown> | null {
+  const cached = parsedJsonCache.get(r);
+  if (cached !== undefined) return cached;
+  try {
+    const v = JSON.parse(r.rawJson) as Record<string, unknown>;
+    parsedJsonCache.set(r, v);
+    return v;
+  } catch {
+    return null;
+  }
+}
+
 // ── Props ────────────────────────────────────────────────────────────────────
 
 const props = defineProps<{
@@ -124,12 +140,8 @@ const columns = computed(() => {
         if (col.name === 'Name' || col.jsonPath === '.metadata.name') {
           return r.name;
         }
-        try {
-          const parsed = JSON.parse(r.rawJson) as unknown;
-          return resolvePath(parsed, col.jsonPath) || '-';
-        } catch {
-          return '-';
-        }
+        const parsed = getParsed(r);
+        return parsed ? resolvePath(parsed, col.jsonPath) || '-' : '-';
       },
     })
   );
