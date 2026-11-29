@@ -35,16 +35,21 @@ export const useLogsStore = defineStore('logs', () => {
   const showTimestamps = ref(true);
   const follow = ref(true);
 
+  // Compile the regex only when the pattern or mode changes, not on every line.
+  const compiledRegex = computed<RegExp | null>(() => {
+    if (!useRegex.value) return null;
+    const q = searchQuery.value.trim();
+    if (!q) return null;
+    try { return new RegExp(q, 'i'); } catch { return null; }
+  });
+
   const filteredLines = computed<LogLine[]>(() => {
     const q = searchQuery.value.trim();
     if (!q) return lines.value;
     if (useRegex.value) {
-      try {
-        const re = new RegExp(q, 'i');
-        return lines.value.filter((l) => re.test(l.raw));
-      } catch {
-        return lines.value;
-      }
+      const re = compiledRegex.value;
+      if (!re) return lines.value;
+      return lines.value.filter((l) => re.test(l.raw));
     }
     const lower = q.toLowerCase();
     return lines.value.filter((l) => l.raw.toLowerCase().includes(lower));

@@ -28,8 +28,19 @@ export function useWatchCache() {
 
   let currentSubId: SubscriptionId | null = null;
   let unlisten: (() => void) | null = null;
-  // Buffer for objects received during the initial SYNCED list.
   let syncBuffer = new Map<string, ResourceObject>();
+
+  // Batch live ADDED/MODIFIED/DELETED into a single microtask flush so a burst
+  // of rapid events (e.g. a rolling deploy) causes one re-render, not hundreds.
+  let flushScheduled = false;
+  function scheduleCacheFlush() {
+    if (flushScheduled) return;
+    flushScheduled = true;
+    queueMicrotask(() => {
+      flushScheduled = false;
+      triggerRef(cache);
+    });
+  }
 
   const rows = computed<ResourceObject[]>(() => Array.from(cache.value.values()));
 
@@ -61,11 +72,11 @@ export function useWatchCache() {
           case 'ADDED':
           case 'MODIFIED':
             cache.value.set(ev.object.uid, ev.object);
-            triggerRef(cache);
+            scheduleCacheFlush();
             break;
           case 'DELETED':
             cache.value.delete(ev.uid);
-            triggerRef(cache);
+            scheduleCacheFlush();
             break;
         }
       }
