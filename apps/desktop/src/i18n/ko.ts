@@ -287,4 +287,10 @@ export default {
       unknown: '알 수 없음',
     },
   },
+  crashReport: {
+    ariaLabel: '크래시 리포트 알림',
+    message: '이전 세션에서 K8s IDE가 비정상 종료되었습니다. 이슈를 신고해 주시면 개선에 도움이 됩니다.',
+    reportButton: '이슈 신고',
+    dismissButton: '닫기',
+  },
 };

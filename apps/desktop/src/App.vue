@@ -8,6 +8,7 @@ import {
   KeyboardHelp,
 } from './features/navigation';
 import TerminalPanel from './features/terminal/TerminalPanel.vue';
+import { CrashReportBanner } from './features/crash-report';
 import type { PaletteItem } from './features/navigation';
 
 const { t } = useI18n();
@@ -105,6 +106,7 @@ onUnmounted(() => {
       </div>
     </nav>
     <div class="main-area">
+      <CrashReportBanner />
       <main class="main-content">
         <RouterView />
       </main>
