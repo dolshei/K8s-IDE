@@ -90,6 +90,11 @@ pub fn watch_resource(
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+#[cfg(test)]
+pub(crate) fn flatten_test(obj: &DynamicObject) -> Result<WatchObject, serde_json::Error> {
+    flatten(obj)
+}
+
 fn flatten(obj: &DynamicObject) -> Result<WatchObject, serde_json::Error> {
     let raw_json = serde_json::to_string(obj)?;
     let meta = &obj.metadata;
@@ -114,4 +119,105 @@ fn flatten(obj: &DynamicObject) -> Result<WatchObject, serde_json::Error> {
         creation_timestamp,
         labels,
     })
+}
+
+// ── Tests ─────────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kube::api::ObjectMeta;
+
+    fn make_obj(name: &str, uid: &str, ns: Option<&str>) -> DynamicObject {
+        let mut obj = DynamicObject::new(
+            name,
+            &ApiResource {
+                group: "".into(),
+                version: "v1".into(),
+                api_version: "v1".into(),
+                kind: "Pod".into(),
+                plural: "pods".into(),
+            },
+        );
+        obj.metadata = ObjectMeta {
+            name: Some(name.to_string()),
+            uid: Some(uid.to_string()),
+            namespace: ns.map(str::to_string),
+            resource_version: Some("42".to_string()),
+            ..Default::default()
+        };
+        obj
+    }
+
+    #[test]
+    fn flatten_extracts_metadata() {
+        let obj = make_obj("my-pod", "uid-123", Some("default"));
+        let wo = flatten_test(&obj).unwrap();
+        assert_eq!(wo.name, "my-pod");
+        assert_eq!(wo.uid, "uid-123");
+        assert_eq!(wo.namespace, Some("default".to_string()));
+        assert_eq!(wo.resource_version, "42");
+    }
+
+    #[test]
+    fn flatten_cluster_scoped_has_no_namespace() {
+        let obj = make_obj("my-node", "uid-456", None);
+        let wo = flatten_test(&obj).unwrap();
+        assert!(wo.namespace.is_none());
+    }
+
+    #[test]
+    fn flatten_labels_extracted() {
+        let mut obj = make_obj("labeled", "uid-789", Some("ns"));
+        obj.metadata.labels = Some([("app".to_string(), "web".to_string())].into_iter().collect());
+        let wo = flatten_test(&obj).unwrap();
+        assert!(wo.labels.contains(&("app".to_string(), "web".to_string())));
+    }
+
+    #[test]
+    fn flatten_missing_name_becomes_empty() {
+        let mut obj = make_obj("x", "uid-0", None);
+        obj.metadata.name = None;
+        let wo = flatten_test(&obj).unwrap();
+        assert_eq!(wo.name, "");
+    }
+
+    #[test]
+    fn flatten_raw_json_is_valid() {
+        let obj = make_obj("json-test", "uid-j", Some("default"));
+        let wo = flatten_test(&obj).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&wo.raw_json).unwrap();
+        assert_eq!(parsed["metadata"]["name"], "json-test");
+    }
+
+    #[test]
+    fn watch_object_roundtrip_serde() {
+        let wo = WatchObject {
+            raw_json: r#"{"kind":"Pod"}"#.to_string(),
+            name: "pod-1".to_string(),
+            namespace: Some("default".to_string()),
+            uid: "uid-1".to_string(),
+            resource_version: "1".to_string(),
+            creation_timestamp: Some("2026-01-01T00:00:00Z".to_string()),
+            labels: vec![("env".to_string(), "prod".to_string())],
+        };
+        let json = serde_json::to_string(&wo).unwrap();
+        let back: WatchObject = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.uid, wo.uid);
+        assert_eq!(back.labels, wo.labels);
+    }
+
+    #[test]
+    fn watch_error_is_send_sync() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<WatchError>();
+    }
+
+    #[test]
+    fn flatten_no_creation_timestamp_is_none() {
+        let mut obj = make_obj("no-ts", "uid-nts", Some("default"));
+        obj.metadata.creation_timestamp = None;
+        let wo = flatten_test(&obj).unwrap();
+        assert!(wo.creation_timestamp.is_none());
+    }
 }
