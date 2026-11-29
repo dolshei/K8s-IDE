@@ -12,14 +12,13 @@ authors = ["K8s IDE Contributors"]
 edition = "2021"
 license = "TBD"
 repository = "https://github.com/dolshei/K8s-IDE"
-rust-version = "1.80"
+rust-version = "1.95"
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.44", features = ["full"] }
 thiserror = "2.0"
-anyhow = "1.0"
 tracing = "0.1"
 tauri = { version = "2.12.7", features = [] }
 tauri-plugin-updater = "2"
