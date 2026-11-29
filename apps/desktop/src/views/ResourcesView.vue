@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue';
+import { onMounted, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useResourceStore } from '../stores/resources';
 import ResourceTable from '../components/resource/ResourceTable.vue';
@@ -11,6 +11,12 @@ import {
   useResourceFilter,
 } from '../features/navigation';
 import type { ResourceObject, ResourceRef } from '../api/resource';
+import { kindsForCategory, type ResourceCategory } from '../features/resources/categories';
+
+const props = defineProps<{
+  /** Limits the kind selector to one sidebar category. */
+  category?: ResourceCategory;
+}>();
 
 const { t } = useI18n();
 const resourceStore = useResourceStore();
@@ -34,9 +40,32 @@ const filteredRows = useResourceFilter(
   computed(() => navStore.parsedSearch),
 );
 
-onMounted(() => {
-  resourceStore.loadKinds(CLUSTER_ID);
+const visibleKinds = computed(() => kindsForCategory(resourceStore.kinds, props.category));
+
+const title = computed(() =>
+  props.category ? t(`nav.${props.category}`) : t('resource.title'),
+);
+
+/** Keeps the selected kind inside the current category. */
+async function ensureKindInCategory() {
+  if (!props.category) return;
+  const current = resourceStore.selectedKind;
+  if (current && visibleKinds.value.some((k) => k.kind === current.kind)) return;
+  resourceStore.selectResource(null);
+  await resourceStore.selectKind(visibleKinds.value[0] ?? null);
+}
+
+onMounted(async () => {
+  await resourceStore.loadKinds(CLUSTER_ID);
+  await ensureKindInCategory();
 });
+
+watch(
+  () => props.category,
+  () => {
+    void ensureKindInCategory();
+  },
+);
 
 const selectedResourceRef = computed<ResourceRef | null>(() => {
   const res = resourceStore.selectedResource;
@@ -61,7 +90,7 @@ function handleRowClick(row: ResourceObject) {
   <div class="resources-view">
     <div class="resources-toolbar">
       <h2 class="resources-title">
-        {{ t('resource.title') }}
+        {{ title }}
       </h2>
       <select
         class="kind-select"
@@ -69,7 +98,7 @@ function handleRowClick(row: ResourceObject) {
         :aria-label="t('resource.selectKind')"
         @change="(e) => {
           const val = (e.target as HTMLSelectElement).value;
-          const kind = resourceStore.kinds.find(k => k.kind === val) ?? null;
+          const kind = visibleKinds.find(k => k.kind === val) ?? null;
           resourceStore.selectKind(kind);
         }"
       >
@@ -77,7 +106,7 @@ function handleRowClick(row: ResourceObject) {
           {{ t('resource.selectKind') }}
         </option>
         <option
-          v-for="k in resourceStore.kinds"
+          v-for="k in visibleKinds"
           :key="`${k.group}/${k.kind}`"
           :value="k.kind"
         >
