@@ -8,6 +8,7 @@ use tokio_util::sync::CancellationToken;
 use kide_core::connection::ConnectionManager;
 use kide_store::cluster_repo::ClusterRepository;
 
+use crate::ipc::events_watcher::EventsWatchId;
 use crate::ipc::portforward::{PortForwardId, PortForwardInfo, PortForwardParams, PortForwardStatus};
 use crate::ipc::resource::{ResourceObject, SubscriptionId};
 use crate::ipc::terminal::SessionId;
@@ -18,6 +19,7 @@ pub struct AppState {
     pub watch_manager: WatchManager,
     pub session_manager: SessionManager,
     pub portforward_manager: PortForwardManager,
+    pub events_watch_manager: EventsWatchManager,
 }
 
 // ── Watch manager ─────────────────────────────────────────────────────────────
@@ -151,5 +153,30 @@ impl PortForwardManager {
                 status: e.status.lock().unwrap().clone(),
             })
             .collect()
+    }
+}
+
+// ── Events watch manager ──────────────────────────────────────────────────────
+
+pub struct EventsWatchManager {
+    tasks: Mutex<HashMap<String, (tokio::task::JoinHandle<()>, CancellationToken)>>,
+}
+
+impl EventsWatchManager {
+    pub fn new() -> Self {
+        Self {
+            tasks: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub async fn insert(&self, id: EventsWatchId, cancel: CancellationToken, handle: tokio::task::JoinHandle<()>) {
+        self.tasks.lock().await.insert(id.0, (handle, cancel));
+    }
+
+    pub async fn remove(&self, id: &EventsWatchId) {
+        if let Some((handle, cancel)) = self.tasks.lock().await.remove(&id.0) {
+            cancel.cancel();
+            handle.abort();
+        }
     }
 }

@@ -28,6 +28,7 @@ pub fn run() {
                     watch_manager: state::WatchManager::new(),
                     session_manager: state::SessionManager::new(),
                     portforward_manager: state::PortForwardManager::new(),
+                    events_watch_manager: state::EventsWatchManager::new(),
                 })
             })?;
 
