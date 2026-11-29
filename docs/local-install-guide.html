@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K8s IDE 로컬 설치 가이드</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #f8f8f6;
+  --surface: #ffffff;
+  --surface2: #f1f1ee;
+  --border: #e2e2dd;
+  --fg: #1a1a18;
+  --fg2: #5a5a56;
+  --accent: #2563eb;
+  --accent-bg: #eff6ff;
+  --warn: #d97706;
+  --warn-bg: #fffbeb;
+  --success: #16a34a;
+  --success-bg: #f0fdf4;
+  --code-bg: #1e1e2e;
+  --code-fg: #cdd6f4;
+  --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12120f;
+    --surface: #1c1c18;
+    --surface2: #242420;
+    --border: #2e2e28;
+    --fg: #e8e8e2;
+    --fg2: #9a9a92;
+    --accent: #60a5fa;
+    --accent-bg: #172554;
+    --warn: #fbbf24;
+    --warn-bg: #1c1407;
+    --success: #4ade80;
+    --success-bg: #052e16;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12120f;
+  --surface: #1c1c18;
+  --surface2: #242420;
+  --border: #2e2e28;
+  --fg: #e8e8e2;
+  --fg2: #9a9a92;
+  --accent: #60a5fa;
+  --accent-bg: #172554;
+  --warn: #fbbf24;
+  --warn-bg: #1c1407;
+  --success: #4ade80;
+  --success-bg: #052e16;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0 }
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 3rem;
+}
+
+img { max-width: 100% }
+
+.page-header {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-block: 2.5rem 1.5rem;
+}
+.page-header .eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: .5rem;
+}
+.page-header h1 {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+  margin-bottom: .75rem;
+}
+.page-header .subtitle { color: var(--fg2); font-size: 14px }
+
+.tab-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2rem;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 11;
+  background: var(--bg);
+}
+.tab-nav-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  gap: .25rem;
+  padding-block: .5rem;
+}
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .4rem .9rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg2);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.tab-btn:hover { background: var(--surface2); color: var(--fg) }
+.tab-btn.active { background: var(--accent-bg); color: var(--accent); font-weight: 600 }
+
+.content { max-width: 760px; margin: 0 auto }
+.os-section { display: none }
+.os-section.active { display: block }
+
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--fg2);
+  margin-bottom: 1.25rem;
+}
+
+.banner {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  padding: .9rem 1rem;
+  border-radius: var(--radius);
+  font-size: 13.5px;
+  margin-bottom: 1.75rem;
+  line-height: 1.55;
+}
+.banner.info { background: var(--accent-bg); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent) }
+.banner.warn { background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent) }
+.banner-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px }
+.banner-text { color: var(--fg) }
+.banner-text strong { font-weight: 600 }
+
+.steps { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 2.5rem }
+.step {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.step-header {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: 1rem 1.1rem .75rem;
+}
+.step-num {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+.step-title { font-weight: 600; font-size: 14px; line-height: 1.4 }
+.step-desc { color: var(--fg2); font-size: 13px; margin-top: .2rem }
+.step-body { padding: 0 1.1rem 1rem }
+
+.code-block {
+  background: var(--code-bg);
+  border-radius: 6px;
+  padding: .85rem 1rem;
+  overflow-x: auto;
+  margin: .6rem 0;
+  position: relative;
+}
+.code-block pre {
+  font-family: 'JetBrains Mono', 'Fira Mono', 'Consolas', monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--code-fg);
+  white-space: pre;
+}
+.code-block .comment { color: #6c7086 }
+.copy-btn {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  padding: .25rem .55rem;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 500;
+  background: rgba(205,214,244,.15);
+  border: 1px solid rgba(205,214,244,.2);
+  border-radius: 4px;
+  color: #9ea6bf;
+  cursor: pointer;
+  transition: background .15s;
+}
+.copy-btn:hover { background: rgba(205,214,244,.25) }
+.copy-btn.copied { color: #a6e3a1 }
+
+code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .85em;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: .05em .35em;
+  border-radius: 4px;
+  color: var(--accent);
+}
+
+.sub-steps {
+  font-size: 13.5px;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  margin: .5rem 0;
+}
+.sub-steps li { list-style: decimal; color: var(--fg) }
+
+.divider { border: none; border-top: 1px solid var(--border); margin: 2rem 0 }
+
+.bypass {
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: 13.5px;
+  margin-top: .75rem;
+}
+.bypass h3 { font-size: 13px; font-weight: 600; color: var(--warn); margin-bottom: .6rem }
+
+.tip-card {
+  background: var(--success-bg);
+  border: 1px solid color-mix(in srgb, var(--success) 25%, transparent);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  font-size: 13.5px;
+  margin-bottom: 2rem;
+}
+.tip-card h3 { font-weight: 600; color: var(--success); font-size: 13px; margin-bottom: .4rem }
+
+@media (max-width: 480px) {
+  .step-title { font-size: 13.5px }
+}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="eyebrow">로컬 설치 가이드</div>
+  <h1>K8s IDE — 서명 없이 로컬 빌드·설치하기</h1>
+  <p class="subtitle">소스 코드를 직접 받아 빌드한 후 macOS·Windows에서 패키지를 설치해 테스트하는 단계별 안내서입니다.</p>
+</div>
+
+<div class="tab-nav">
+  <div class="tab-nav-inner">
+    <button class="tab-btn active" onclick="switchOS('mac')" id="tab-mac">🍎 macOS</button>
+    <button class="tab-btn" onclick="switchOS('win')" id="tab-win">🪟 Windows</button>
+  </div>
+</div>
+
+<div class="content">
+
+  <div class="os-section active" id="sec-mac">
+
+    <div class="tip-card">
+      <h3>⚡ 가장 빠른 방법 — 개발 모드</h3>
+      패키지 설치 테스트가 아니라 기능 확인만 하려면 아래 <strong>빠른 실행</strong> 섹션의 <code>pnpm tauri dev</code>만 실행하면 됩니다. 빌드 없이 바로 앱이 열립니다.
+    </div>
+
+    <p class="section-label">1단계 — 사전 준비물 설치</p>
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-title">Xcode Command Line Tools 설치</div>
+            <div class="step-desc">Rust와 C 컴파일러를 위해 필요합니다. 이미 설치돼 있으면 건너뜁니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre><span class="comment"># Terminal.app을 열고 실행</span>
+xcode-select --install</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'xcode-select --install')">복사</button>
+          </div>
+          팝업이 뜨면 <strong>설치</strong>를 클릭합니다. 이미 설치된 경우 "already installed" 메시지가 나옵니다.
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-title">Rust 설치</div>
+            <div class="step-desc">Tauri 백엔드 컴파일에 필요합니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</pre>
+            <button class="copy-btn" onclick="copyCode(this, `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`)">복사</button>
+          </div>
+          설치 옵션은 <strong>1) Proceed with standard installation</strong>을 선택합니다. 완료 후 터미널을 새로 열거나 아래를 실행합니다.
+          <div class="code-block">
+            <pre>source "$HOME/.cargo/env"</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'source \"$HOME/.cargo/env\"')">복사</button>
+          </div>
+          <div class="code-block">
+            <pre><span class="comment"># 설치 확인 (1.80 이상이면 OK)</span>
+rustc --version</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'rustc --version')">복사</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-title">Node.js 설치 (v20 이상)</div>
+            <div class="step-desc">프런트엔드 빌드 도구에 필요합니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <strong>Homebrew가 없다면 먼저 설치:</strong>
+          <div class="code-block">
+            <pre>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</pre>
+            <button class="copy-btn" onclick="copyCode(this, '/bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"')">복사</button>
+          </div>
+          <strong>Node.js 설치:</strong>
+          <div class="code-block">
+            <pre>brew install node</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'brew install node')">복사</button>
+          </div>
+          <div class="code-block">
+            <pre><span class="comment"># 설치 확인</span>
+node --version   <span class="comment"># v20.x.x 이상이면 OK</span></pre>
+            <button class="copy-btn" onclick="copyCode(this, 'node --version')">복사</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">4</div>
+          <div>
+            <div class="step-title">pnpm 설치</div>
+            <div class="step-desc">이 프로젝트가 사용하는 패키지 매니저입니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre>brew install pnpm</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'brew install pnpm')">복사</button>
+          </div>
+          <div class="code-block">
+            <pre><span class="comment"># 설치 확인</span>
+pnpm --version   <span class="comment"># 9.x 이상이면 OK</span></pre>
+            <button class="copy-btn" onclick="copyCode(this, 'pnpm --version')">복사</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <hr class="divider">
+    <p class="section-label">2단계 — 소스 코드 받기</p>
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">5</div>
+          <div>
+            <div class="step-title">저장소 클론</div>
+            <div class="step-desc">저장할 경로는 원하는 곳으로 변경하세요.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre><span class="comment"># 홈 디렉터리 아래 dev 폴더에 받는 예시</span>
+mkdir -p ~/dev && cd ~/dev
+git clone https://github.com/dolshei/K8s-IDE.git
+cd K8s-IDE</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'mkdir -p ~/dev && cd ~/dev\ngit clone https://github.com/dolshei/K8s-IDE.git\ncd K8s-IDE')">복사</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">6</div>
+          <div>
+            <div class="step-title">의존성 설치</div>
+            <div class="step-desc">Node.js 패키지를 설치합니다. 처음엔 1~2분 걸립니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre>pnpm install</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'pnpm install')">복사</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <hr class="divider">
+    <p class="section-label">3단계 — 실행 방법 선택</p>
+
+    <div class="tip-card">
+      <h3>⚡ 빠른 실행 — 개발 모드 (서명 불필요, 추천)</h3>
+      <div class="code-block">
+        <pre><span class="comment"># K8s-IDE 디렉터리 안에서 실행</span>
+pnpm tauri dev</pre>
+        <button class="copy-btn" onclick="copyCode(this, 'pnpm tauri dev')">복사</button>
+      </div>
+      처음 실행 시 Rust 의존성 컴파일에 <strong>5~15분</strong>이 걸립니다. 이후엔 빠릅니다. 앱 창이 뜨면 완료입니다.
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num" style="background: var(--warn)">▾</div>
+          <div>
+            <div class="step-title">패키지(.dmg) 빌드 → 설치 테스트</div>
+            <div class="step-desc">실제 설치 파일을 만들어 Finder로 설치하는 방법입니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre><span class="comment"># 릴리스 빌드 (처음엔 10~20분 소요)</span>
+pnpm tauri build</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'pnpm tauri build')">복사</button>
+          </div>
+          빌드가 완료되면 <code>.dmg</code> 파일이 생깁니다:
+          <div class="code-block">
+            <pre>apps/desktop/src-tauri/target/release/bundle/dmg/
+└── K8s-IDE_*.dmg</pre>
+          </div>
+          <div class="bypass">
+            <h3>⚠️ Gatekeeper 우회 — 서명되지 않은 앱 열기</h3>
+            <strong>방법 A (터미널):</strong>
+            <div class="code-block">
+              <pre>xattr -dr com.apple.quarantine ~/dev/K8s-IDE/apps/desktop/src-tauri/target/release/bundle/dmg/K8s-IDE_*.dmg</pre>
+              <button class="copy-btn" onclick="copyCode(this, 'xattr -dr com.apple.quarantine ~/dev/K8s-IDE/apps/desktop/src-tauri/target/release/bundle/dmg/K8s-IDE_*.dmg')">복사</button>
+            </div>
+            이후 Finder에서 .dmg를 더블클릭 → Applications에 드래그합니다.
+            <br><br>
+            <strong>방법 B (Finder):</strong><br>
+            .dmg를 마운트 후 <code>.app</code>을 Applications에 복사 → <strong>우클릭 → 열기</strong> → 경고 팝업에서 <strong>열기</strong> 클릭.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="os-section" id="sec-win">
+
+    <div class="tip-card">
+      <h3>⚡ 가장 빠른 방법 — 개발 모드</h3>
+      패키지 설치 테스트가 아니라 기능 확인만 하려면 아래 <strong>빠른 실행</strong> 섹션의 <code>pnpm tauri dev</code>만 실행하면 됩니다.
+    </div>
+
+    <div class="banner warn">
+      <div class="banner-icon">ℹ️</div>
+      <div class="banner-text">아래 모든 명령어는 <strong>PowerShell</strong>에서 실행합니다. 시작 메뉴에서 "PowerShell"을 검색해 여세요.</div>
+    </div>
+
+    <p class="section-label">1단계 — 사전 준비물 설치</p>
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-title">Visual Studio 2022 Build Tools 설치</div>
+            <div class="step-desc">Rust 컴파일에 필요한 MSVC 빌드 도구입니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <ol class="sub-steps">
+            <li>아래 링크에서 <strong>Build Tools for Visual Studio 2022</strong>를 다운로드합니다.<br>
+              <code>https://visualstudio.microsoft.com/visual-cpp-build-tools/</code></li>
+            <li>설치 중 <strong>"C++ build tools"</strong> 워크로드를 선택합니다.</li>
+            <li>설치가 완료될 때까지 기다립니다 (약 5~10분).</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-title">WebView2 확인 (Windows 10만 해당)</div>
+            <div class="step-desc">Windows 11은 기본 내장. Windows 10이라면 설치가 필요합니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre><span class="comment"># PowerShell에서 설치 여부 확인</span>
+Get-Package | Where-Object { $_.Name -like "*WebView2*" }</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'Get-Package | Where-Object { $_.Name -like \"*WebView2*\" }')">복사</button>
+          </div>
+          결과가 없으면 아래에서 Evergreen Bootstrapper를 받아 설치합니다:<br>
+          <code>https://developer.microsoft.com/microsoft-edge/webview2/</code>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-title">Rust 설치</div>
+          </div>
+        </div>
+        <div class="step-body">
+          아래 링크에서 <code>rustup-init.exe</code>를 받아 실행합니다:<br>
+          <code>https://www.rust-lang.org/tools/install</code>
+          <br><br>
+          설치 옵션은 <strong>1) Proceed with standard installation</strong>을 선택합니다.
+          <div class="code-block">
+            <pre><span class="comment"># PowerShell 새로 열고 확인 (1.80 이상이면 OK)</span>
+rustc --version</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'rustc --version')">복사</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">4</div>
+          <div>
+            <div class="step-title">Node.js 설치 (v20 이상)</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <code>https://nodejs.org</code>에서 <strong>LTS</strong> 버전을 받아 설치합니다.
+          <div class="code-block">
+            <pre><span class="comment"># 설치 확인</span>
+node --version   <span class="comment"># v20.x.x 이상이면 OK</span></pre>
+            <button class="copy-btn" onclick="copyCode(this, 'node --version')">복사</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">5</div>
+          <div>
+            <div class="step-title">pnpm 설치</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre>npm install -g pnpm</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'npm install -g pnpm')">복사</button>
+          </div>
+          <div class="code-block">
+            <pre>pnpm --version   <span class="comment"># 9.x 이상이면 OK</span></pre>
+            <button class="copy-btn" onclick="copyCode(this, 'pnpm --version')">복사</button>
+          </div>
+          <div class="banner info" style="margin-top:.75rem">
+            <div class="banner-icon">💡</div>
+            <div class="banner-text">PowerShell이 스크립트 실행을 차단하면: <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">6</div>
+          <div>
+            <div class="step-title">Git 확인</div>
+            <div class="step-desc">Git이 없으면 설치합니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre>git --version</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'git --version')">복사</button>
+          </div>
+          없으면 <code>https://git-scm.com</code>에서 설치합니다.
+        </div>
+      </div>
+
+    </div>
+
+    <hr class="divider">
+    <p class="section-label">2단계 — 소스 코드 받기</p>
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">7</div>
+          <div>
+            <div class="step-title">저장소 클론</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre><span class="comment"># C:\dev 폴더에 받는 예시</span>
+mkdir C:\dev
+cd C:\dev
+git clone https://github.com/dolshei/K8s-IDE.git
+cd K8s-IDE</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'mkdir C:\\dev\ncd C:\\dev\ngit clone https://github.com/dolshei/K8s-IDE.git\ncd K8s-IDE')">복사</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num">8</div>
+          <div>
+            <div class="step-title">의존성 설치</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre>pnpm install</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'pnpm install')">복사</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <hr class="divider">
+    <p class="section-label">3단계 — 실행 방법 선택</p>
+
+    <div class="tip-card">
+      <h3>⚡ 빠른 실행 — 개발 모드 (서명 불필요, 추천)</h3>
+      <div class="code-block">
+        <pre><span class="comment"># K8s-IDE 디렉터리 안에서 실행</span>
+pnpm tauri dev</pre>
+        <button class="copy-btn" onclick="copyCode(this, 'pnpm tauri dev')">복사</button>
+      </div>
+      처음 실행 시 Rust 의존성 컴파일에 <strong>10~20분</strong>이 걸립니다. 앱 창이 뜨면 완료입니다.
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-header">
+          <div class="step-num" style="background: var(--warn)">▾</div>
+          <div>
+            <div class="step-title">패키지(.msi) 빌드 → 설치 테스트</div>
+            <div class="step-desc">실제 설치 파일을 만들어 설치하는 방법입니다.</div>
+          </div>
+        </div>
+        <div class="step-body">
+          <div class="code-block">
+            <pre><span class="comment"># 릴리스 빌드 (처음엔 15~30분 소요)</span>
+pnpm tauri build</pre>
+            <button class="copy-btn" onclick="copyCode(this, 'pnpm tauri build')">복사</button>
+          </div>
+          빌드 완료 후 .msi 파일이 생깁니다:
+          <div class="code-block">
+            <pre>apps\desktop\src-tauri\target\release\bundle\msi\
+└── K8s-IDE_*_x64_en-US.msi</pre>
+          </div>
+          <div class="bypass">
+            <h3>⚠️ SmartScreen 우회 — 서명되지 않은 앱 설치</h3>
+            .msi를 더블클릭하면 <strong>"Windows가 PC를 보호했습니다"</strong> 경고가 뜹니다.
+            <ol class="sub-steps" style="margin-top:.5rem">
+              <li><strong>추가 정보</strong>를 클릭합니다.</li>
+              <li><strong>실행</strong> 버튼이 나타나면 클릭합니다.</li>
+              <li>설치 마법사를 따라 완료합니다.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <hr class="divider">
+  <p class="section-label">문제 해결</p>
+  <div class="steps">
+
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num" style="background: var(--fg2)">?</div>
+        <div>
+          <div class="step-title">Port 1420 is already in use</div>
+        </div>
+      </div>
+      <div class="step-body" style="font-size:13.5px">
+        이전 실행이 종료되지 않고 남아 있을 때 발생합니다. 프로세스를 종료한 뒤 다시 실행합니다.
+        <div class="code-block">
+          <pre><span class="comment"># macOS</span>
+lsof -ti:1420 | xargs kill -9
+
+<span class="comment"># Windows (PowerShell)</span>
+netstat -ano | findstr :1420
+taskkill /PID &lt;위에서 나온 PID&gt; /F</pre>
+          <button class="copy-btn" onclick="copyCode(this, 'lsof -ti:1420 | xargs kill -9')">복사 (macOS)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num" style="background: var(--fg2)">?</div>
+        <div>
+          <div class="step-title">Rust 컴파일 오류</div>
+        </div>
+      </div>
+      <div class="step-body" style="font-size:13.5px">
+        Rust 버전이 낮으면 발생합니다. 업데이트 후 재시도합니다.
+        <div class="code-block">
+          <pre>rustup update stable</pre>
+          <button class="copy-btn" onclick="copyCode(this, 'rustup update stable')">복사</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-header">
+        <div class="step-num" style="background: var(--fg2)">?</div>
+        <div>
+          <div class="step-title">클러스터가 목록에 안 보임</div>
+        </div>
+      </div>
+      <div class="step-body" style="font-size:13.5px">
+        앱이 <code>~/.kube/config</code> 또는 <code>KUBECONFIG</code> 환경 변수를 읽습니다. kubectl이 설치돼 있고 클러스터가 연결된 상태여야 합니다.
+        <div class="code-block">
+          <pre>kubectl cluster-info   <span class="comment"># 연결 확인</span></pre>
+          <button class="copy-btn" onclick="copyCode(this, 'kubectl cluster-info')">복사</button>
+        </div>
+        로컬 테스트용 클러스터가 없다면 <strong>Docker Desktop → Kubernetes 활성화</strong> 또는 <code>minikube start</code>를 사용하세요.
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+function switchOS(os) {
+  document.querySelectorAll('.os-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-' + os).classList.add('active');
+  document.getElementById('tab-' + os).classList.add('active');
+}
+
+function copyCode(btn, text) {
+  try {
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = '✓ 복사됨';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+    }).catch(() => selectFallback(btn));
+  } catch (e) {
+    selectFallback(btn);
+  }
+}
+
+function selectFallback(btn) {
+  const pre = btn.previousElementSibling;
+  if (pre) {
+    const range = document.createRange();
+    range.selectNodeContents(pre);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+}
+</script>
+
+</body>
+</html>
