@@ -130,7 +130,7 @@ describe('useLogsStore', () => {
     const store = useLogsStore();
     mockStreamLogs.mockRejectedValue(new Error('pod not found'));
 
-    await store.startStream('c1', 'default', 'my-pod', 'main', {});
+    await store.startStream('c1', 'default', 'my-pod', 'main', { follow: true, previous: false, timestamps: false });
 
     expect(store.state).toBe('error');
     expect(store.errorMessage).toBe('pod not found');

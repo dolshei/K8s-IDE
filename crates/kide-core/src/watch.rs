@@ -129,13 +129,16 @@ mod tests {
     use kube::api::ObjectMeta;
 
     fn make_obj(name: &str, uid: &str, ns: Option<&str>) -> DynamicObject {
-        let mut obj = DynamicObject::new(name, &ApiResource {
-            group: "".into(),
-            version: "v1".into(),
-            api_version: "v1".into(),
-            kind: "Pod".into(),
-            plural: "pods".into(),
-        });
+        let mut obj = DynamicObject::new(
+            name,
+            &ApiResource {
+                group: "".into(),
+                version: "v1".into(),
+                api_version: "v1".into(),
+                kind: "Pod".into(),
+                plural: "pods".into(),
+            },
+        );
         obj.metadata = ObjectMeta {
             name: Some(name.to_string()),
             uid: Some(uid.to_string()),
@@ -166,11 +169,7 @@ mod tests {
     #[test]
     fn flatten_labels_extracted() {
         let mut obj = make_obj("labeled", "uid-789", Some("ns"));
-        obj.metadata.labels = Some(
-            [("app".to_string(), "web".to_string())]
-                .into_iter()
-                .collect(),
-        );
+        obj.metadata.labels = Some([("app".to_string(), "web".to_string())].into_iter().collect());
         let wo = flatten_test(&obj).unwrap();
         assert!(wo.labels.contains(&("app".to_string(), "web".to_string())));
     }
