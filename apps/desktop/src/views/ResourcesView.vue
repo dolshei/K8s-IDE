@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useActiveClusterId } from '../composables/useActiveClusterId';
 import { useResourceStore } from '../stores/resources';
 import ResourceTable from '../components/resource/ResourceTable.vue';
 import ResourceDetailPanel from '../components/resource/ResourceDetailPanel.vue';
@@ -22,7 +23,7 @@ const { t } = useI18n();
 const resourceStore = useResourceStore();
 const navStore = useNavigationStore();
 
-const CLUSTER_ID = 'mock';
+const clusterId = useActiveClusterId();
 
 const availableNamespaces = computed<string[]>(() => {
   const nsSet = new Set<string>();
@@ -32,7 +33,7 @@ const availableNamespaces = computed<string[]>(() => {
   return Array.from(nsSet).sort();
 });
 
-const selectedNamespaces = computed(() => navStore.selectedNamespacesByCluster[CLUSTER_ID] ?? []);
+const selectedNamespaces = computed(() => navStore.selectedNamespacesByCluster[clusterId.value] ?? []);
 
 const filteredRows = useResourceFilter(
   computed(() => resourceStore.rows),
@@ -56,7 +57,7 @@ async function ensureKindInCategory() {
 }
 
 onMounted(async () => {
-  await resourceStore.loadKinds(CLUSTER_ID);
+  await resourceStore.loadKinds(clusterId.value);
   await ensureKindInCategory();
 });
 
@@ -72,7 +73,7 @@ const selectedResourceRef = computed<ResourceRef | null>(() => {
   const kind = resourceStore.selectedKind;
   if (!res || !kind) return null;
   return {
-    clusterId: CLUSTER_ID,
+    clusterId: clusterId.value,
     group: kind.group,
     version: kind.version,
     kind: kind.kind,
@@ -114,7 +115,7 @@ function handleRowClick(row: ResourceObject) {
         </option>
       </select>
       <NamespaceFilter
-        :cluster-id="CLUSTER_ID"
+        :cluster-id="clusterId"
         :available-namespaces="availableNamespaces"
       />
       <SearchBar />

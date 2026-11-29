@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useActiveClusterId } from '../composables/useActiveClusterId';
 import { useEventsStore } from '../stores/events';
 import { useNavigationStore, NamespaceFilter } from '../features/navigation';
 import { EventsTable } from '../features/events';
@@ -9,15 +10,15 @@ const { t } = useI18n();
 const eventsStore = useEventsStore();
 const navStore = useNavigationStore();
 
-const CLUSTER_ID = 'mock';
+const clusterId = useActiveClusterId();
 
 function selectedNamespace(): string | null {
-  const ns = navStore.selectedNamespacesByCluster[CLUSTER_ID] ?? [];
+  const ns = navStore.selectedNamespacesByCluster[clusterId.value] ?? [];
   return ns.length === 1 ? ns[0] : null;
 }
 
 async function handleStart() {
-  await eventsStore.startWatch(CLUSTER_ID, selectedNamespace());
+  await eventsStore.startWatch(clusterId.value, selectedNamespace());
 }
 
 async function handleStop() {
@@ -29,7 +30,7 @@ function handleClear() {
 }
 
 onMounted(() => {
-  eventsStore.startWatch(CLUSTER_ID, null);
+  eventsStore.startWatch(clusterId.value, null);
 });
 
 onUnmounted(() => {
@@ -44,7 +45,7 @@ onUnmounted(() => {
     <div class="events-toolbar">
       <h1 class="events-title">{{ t('events.title') }}</h1>
       <NamespaceFilter
-        :cluster-id="CLUSTER_ID"
+        :cluster-id="clusterId"
         :available-namespaces="[]"
       />
       <button

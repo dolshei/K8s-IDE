@@ -85,6 +85,17 @@ export default {
     airgapTitle: 'Using an air-gapped network',
     airgapBody: 'See the air-gapped cluster connection guide ({doc}) for bringing in installers, preparing kubeconfig, supported auth methods and fixes for common errors.',
   },
+  activeCluster: {
+    label: 'Active cluster',
+    inUse: 'In use',
+    use: 'Use this cluster',
+    switch: 'Choose the active cluster',
+    none: 'None selected',
+    connectTitle: 'No cluster connected',
+    connectingTitle: 'Connecting to {name}…',
+    connectDesc: 'This screen shows data from the active cluster. Connect a cluster below and it becomes the active cluster.',
+    podsNeedConnection: 'Connect a cluster to see its pods here.',
+  },
   settings: {
     title: 'Settings',
     sectionAppearance: 'Appearance',

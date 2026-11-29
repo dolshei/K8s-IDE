@@ -219,4 +219,98 @@ describe('useClusterStore', () => {
 
     expect(mockListClusters).toHaveBeenCalledTimes(1);
   });
+
+  describe('사용 중인 클러스터', () => {
+    const storage = new Map<string, string>();
+    beforeEach(() => {
+      storage.clear();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => void storage.set(k, v),
+        removeItem: (k: string) => void storage.delete(k),
+      });
+    });
+
+    it('connect — 연결을 요청한 클러스터가 사용 중인 클러스터가 되고 저장됨', async () => {
+      const { useClusterStore, ACTIVE_CLUSTER_STORAGE_KEY } = await import('../cluster');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a'), makeCluster('b')]);
+      mockConnect.mockResolvedValue(null);
+      await store.fetchClusters();
+
+      await store.connect('b');
+
+      expect(store.activeClusterId).toBe('b');
+      expect(storage.get(ACTIVE_CLUSTER_STORAGE_KEY)).toBe('b');
+    });
+
+    it('connectedActiveId — 사용 중인 클러스터가 Connected일 때만 값이 있음', async () => {
+      const { useClusterStore } = await import('../cluster');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a')]);
+      await store.fetchClusters();
+      store.selectCluster('a');
+
+      expect(store.connectedActiveId).toBeNull();
+      store.handleStatusChanged('a', { type: 'Connecting' });
+      expect(store.connectedActiveId).toBeNull();
+      store.handleStatusChanged('a', { type: 'Connected', version: 'v1.30.0' });
+      expect(store.connectedActiveId).toBe('a');
+      store.handleStatusChanged('a', { type: 'Disconnected' });
+      expect(store.connectedActiveId).toBeNull();
+      expect(store.activeClusterId).toBe('a');
+    });
+
+    it('handleStatusChanged — 다른 클러스터가 연결돼도 사용 중인 클러스터는 바뀌지 않음', async () => {
+      const { useClusterStore } = await import('../cluster');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a'), makeCluster('b')]);
+      await store.fetchClusters();
+      store.selectCluster('a');
+
+      store.handleStatusChanged('b', { type: 'Connected', version: 'v1.30.0' });
+
+      expect(store.activeClusterId).toBe('a');
+      expect(store.connectedClusters.map((c: ClusterInfo) => c.id)).toEqual(['b']);
+    });
+
+    it('selectCluster — 등록되지 않은 id는 무시', async () => {
+      const { useClusterStore } = await import('../cluster');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a')]);
+      await store.fetchClusters();
+
+      store.selectCluster('zzz');
+
+      expect(store.activeClusterId).toBeNull();
+    });
+
+    it('fetchClusters — 저장된 사용 중 클러스터를 복원하고, 사라진 클러스터는 지움', async () => {
+      const { useClusterStore, ACTIVE_CLUSTER_STORAGE_KEY } = await import('../cluster');
+      storage.set(ACTIVE_CLUSTER_STORAGE_KEY, 'b');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValueOnce([makeCluster('a'), makeCluster('b')]);
+      await store.fetchClusters();
+      expect(store.activeClusterId).toBe('b');
+      expect(store.activeCluster?.id).toBe('b');
+
+      mockListClusters.mockResolvedValueOnce([makeCluster('a')]);
+      await store.fetchClusters();
+      expect(store.activeClusterId).toBeNull();
+    });
+
+    it('removeCluster — 사용 중인 클러스터를 지우면 저장값도 지움', async () => {
+      const { useClusterStore, ACTIVE_CLUSTER_STORAGE_KEY } = await import('../cluster');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a')]);
+      mockRemoveCluster.mockResolvedValue(null);
+      await store.fetchClusters();
+      store.selectCluster('a');
+
+      await store.removeCluster('a');
+
+      expect(store.activeClusterId).toBeNull();
+      expect(storage.has(ACTIVE_CLUSTER_STORAGE_KEY)).toBe(false);
+    });
+  });
 });

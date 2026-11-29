@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useActiveClusterId } from '../composables/useActiveClusterId';
 import { usePortForwardStore } from '../stores/portforward';
 import { portForwardEvents } from '../api/portforward';
 import type { PortForwardParams } from '../api/portforward';
@@ -11,13 +12,13 @@ import { PortForwardTable, AddPortForwardDialog } from '../features/portforward'
 const { t } = useI18n();
 const store = usePortForwardStore();
 
-const CLUSTER_ID = 'mock';
+const clusterId = useActiveClusterId();
 const showDialog = ref(false);
 
 let unlistenStatus: (() => void) | null = null;
 
 onMounted(async () => {
-  await store.load(CLUSTER_ID);
+  await store.load(clusterId.value);
   unlistenStatus = await portForwardEvents.statusChanged.listen(
     (event: Event<PortForwardStatusChanged>) => {
       store.handleStatusChanged(event.payload.id, event.payload.status);
@@ -32,7 +33,7 @@ onUnmounted(() => {
 
 async function handleSubmit(params: PortForwardParams) {
   showDialog.value = false;
-  await store.start({ ...params, clusterId: CLUSTER_ID });
+  await store.start({ ...params, clusterId: clusterId.value });
 }
 
 async function handleStop(id: string) {
@@ -40,7 +41,7 @@ async function handleStop(id: string) {
 }
 
 async function handleRefresh() {
-  await store.load(CLUSTER_ID);
+  await store.load(clusterId.value);
 }
 </script>
 
@@ -73,7 +74,7 @@ async function handleRefresh() {
 
     <AddPortForwardDialog
       v-if="showDialog"
-      :cluster-id="CLUSTER_ID"
+      :cluster-id="clusterId"
       @submit="handleSubmit"
       @cancel="showDialog = false"
     />

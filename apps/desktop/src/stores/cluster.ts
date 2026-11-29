@@ -5,9 +5,30 @@ import type { ClusterInfo, ConnectionStatus } from '../api/cluster';
 
 export type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
 
+/** localStorage key that remembers the last cluster the user worked with. */
+export const ACTIVE_CLUSTER_STORAGE_KEY = 'kide.activeClusterId';
+
+function readStoredActiveId(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(ACTIVE_CLUSTER_STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredActiveId(id: string | null) {
+  try {
+    if (id) globalThis.localStorage?.setItem(ACTIVE_CLUSTER_STORAGE_KEY, id);
+    else globalThis.localStorage?.removeItem(ACTIVE_CLUSTER_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable (private mode, tests); remembering is optional.
+  }
+}
+
 export const useClusterStore = defineStore('cluster', () => {
   const clusters = ref<ClusterInfo[]>([]);
   const statuses = ref<Record<string, ConnectionStatus>>({});
+  /** The cluster every screen works against. Survives restarts via localStorage. */
   const activeClusterId = ref<string | null>(null);
   const loadState = ref<LoadState>('idle');
   const errorMessage = ref<string | null>(null);
@@ -18,12 +39,49 @@ export const useClusterStore = defineStore('cluster', () => {
   /** True once the list is loaded and nothing is registered yet. */
   const hasNoClusters = computed(() => loadState.value === 'loaded' && clusters.value.length === 0);
 
+  const activeCluster = computed<ClusterInfo | null>(
+    () => clusters.value.find((c) => c.id === activeClusterId.value) ?? null,
+  );
+
+  function statusOf(id: string): ConnectionStatus {
+    return statuses.value[id] ?? { type: 'Disconnected' };
+  }
+
+  /** Status of the active cluster, `Disconnected` when none is selected. */
+  const activeStatus = computed<ConnectionStatus>(() =>
+    activeClusterId.value ? statusOf(activeClusterId.value) : { type: 'Disconnected' },
+  );
+
+  /** Id of the active cluster only while it is connected; screens query this one. */
+  const connectedActiveId = computed<string | null>(() =>
+    activeCluster.value && activeStatus.value.type === 'Connected' ? activeCluster.value.id : null,
+  );
+
+  const connectedClusters = computed<ClusterInfo[]>(() =>
+    clusters.value.filter((c) => statusOf(c.id).type === 'Connected'),
+  );
+
+  function setActive(id: string | null) {
+    activeClusterId.value = id;
+    writeStoredActiveId(id);
+  }
+
+  /** Makes a registered cluster the one every screen works against. */
+  function selectCluster(id: string) {
+    if (!clusters.value.some((c) => c.id === id)) return;
+    setActive(id);
+  }
+
   async function doFetch() {
     loadState.value = 'loading';
     errorMessage.value = null;
     try {
       clusters.value = await clusterApi.listClusters();
       loadState.value = 'loaded';
+      // Restore the last used cluster, and drop a selection that no longer exists.
+      const wanted = activeClusterId.value ?? readStoredActiveId();
+      const exists = wanted !== null && clusters.value.some((c) => c.id === wanted);
+      activeClusterId.value = exists ? wanted : null;
     } catch (err) {
       errorMessage.value = err instanceof Error ? err.message : String(err);
       loadState.value = 'error';
@@ -45,7 +103,9 @@ export const useClusterStore = defineStore('cluster', () => {
     await fetchClusters();
   }
 
+  /** Connects a cluster and makes it the active one, since that is what the user asked for. */
   async function connect(id: string) {
+    selectCluster(id);
     statuses.value[id] = { type: 'Connecting' };
     try {
       await clusterApi.connect(id);
@@ -72,7 +132,7 @@ export const useClusterStore = defineStore('cluster', () => {
   async function removeCluster(id: string) {
     await clusterApi.removeCluster(id);
     clusters.value = clusters.value.filter((c) => c.id !== id);
-    if (activeClusterId.value === id) activeClusterId.value = null;
+    if (activeClusterId.value === id) setActive(null);
     delete statuses.value[id];
   }
 
@@ -84,23 +144,25 @@ export const useClusterStore = defineStore('cluster', () => {
 
   function handleStatusChanged(id: string, status: ConnectionStatus) {
     statuses.value[id] = status;
-    if (status.type === 'Connected') activeClusterId.value = id;
-  }
-
-  function statusOf(id: string): ConnectionStatus {
-    return statuses.value[id] ?? { type: 'Disconnected' };
+    // A connection that came up on its own becomes active only when nothing else is.
+    if (status.type === 'Connected' && activeClusterId.value === null) setActive(id);
   }
 
   return {
     clusters,
     statuses,
     activeClusterId,
+    activeCluster,
+    activeStatus,
+    connectedActiveId,
+    connectedClusters,
     loadState,
     errorMessage,
     hasClusters,
     hasNoClusters,
     fetchClusters,
     ensureLoaded,
+    selectCluster,
     connect,
     disconnect,
     importKubeconfig,

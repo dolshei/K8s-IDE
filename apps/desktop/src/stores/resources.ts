@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { resourceApi } from '../api/mock';
+import { resourceApi } from '../api';
 import type { ResourceKindInfo, ResourceObject } from '../api/resource';
 import { useWatchCache } from '../composables/useWatchCache';
 
@@ -10,7 +10,7 @@ export const useResourceStore = defineStore('resources', () => {
   const kinds = ref<ResourceKindInfo[]>([]);
   const selectedKind = ref<ResourceKindInfo | null>(null);
   const errorMessage = ref<string | null>(null);
-  const clusterId = ref<string>('mock');
+  const clusterId = ref<string>('');
   const selectedResource = ref<ResourceObject | null>(null);
 
   const watchCache = useWatchCache();
@@ -24,9 +24,21 @@ export const useResourceStore = defineStore('resources', () => {
     }
   });
 
+  /** Loads the kinds of a cluster. Switching clusters drops the previous selection and watch. */
   async function loadKinds(cid: string) {
+    if (cid !== clusterId.value) {
+      await watchCache.stop();
+      selectedKind.value = null;
+      selectedResource.value = null;
+      kinds.value = [];
+    }
     clusterId.value = cid;
-    kinds.value = await resourceApi.listKinds(cid);
+    errorMessage.value = null;
+    try {
+      kinds.value = await resourceApi.listKinds(cid);
+    } catch (err) {
+      errorMessage.value = err instanceof Error ? err.message : String(err);
+    }
   }
 
   async function selectKind(kind: ResourceKindInfo | null) {
