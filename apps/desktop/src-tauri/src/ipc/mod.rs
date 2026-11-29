@@ -1,4 +1,5 @@
 pub mod cluster;
+pub mod crash;
 pub mod events_watcher;
 pub mod helm;
 pub mod mutate;
@@ -48,6 +49,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             helm::helm_install,
             helm::helm_uninstall,
             helm::helm_upgrade,
+            crash::crash_report_check,
+            crash::crash_report_clear,
         ])
         .events(collect_events![
             cluster::ClusterStatusChanged,

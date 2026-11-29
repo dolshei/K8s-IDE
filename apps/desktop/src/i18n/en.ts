@@ -287,4 +287,10 @@ export default {
       unknown: 'Unknown',
     },
   },
+  crashReport: {
+    ariaLabel: 'Crash report notification',
+    message: 'K8s IDE crashed in the previous session. Help us fix it by reporting the issue.',
+    reportButton: 'Report Issue',
+    dismissButton: 'Dismiss',
+  },
 };

@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod cluster;
 pub mod connection;
+pub mod crash_report;
 pub mod discovery;
 pub mod events;
 pub mod helm;

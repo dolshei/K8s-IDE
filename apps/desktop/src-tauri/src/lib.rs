@@ -4,6 +4,7 @@ mod state;
 
 use ipc::cluster::{ClusterId, ClusterStatusChanged, ConnectionStatus};
 use kide_core::connection::ConnectionStatus as CoreStatus;
+use kide_core::crash_report::{self, CrashMarker};
 use state::AppState;
 use tauri::{Emitter, Manager};
 use tauri_specta::Event;
@@ -12,10 +13,26 @@ use tauri_specta::Event;
 pub fn run() {
     let ipc = ipc::builder();
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             ipc.mount_events(app);
+
+            // Write a crash marker so we can detect abnormal exits on next launch.
+            if let Ok(data_dir) = app.path().app_data_dir() {
+                let secs = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs();
+                let marker = CrashMarker {
+                    started_at: secs.to_string(),
+                    version: env!("CARGO_PKG_VERSION").to_owned(),
+                    os: format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH),
+                };
+                if let Err(e) = crash_report::write_marker(&data_dir, &marker) {
+                    tracing::warn!("failed to write crash marker: {e}");
+                }
+            }
 
             // Initialise DB and connection manager synchronously.
             let app_state = tauri::async_runtime::block_on(async {
@@ -64,8 +81,19 @@ pub fn run() {
             app.manage(app_state);
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error while running tauri application");
+
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            // Clean shutdown: remove crash marker so it isn't reported next launch.
+            if let Ok(data_dir) = app_handle.path().app_data_dir() {
+                if let Err(e) = crash_report::clear_marker(&data_dir) {
+                    tracing::warn!("failed to clear crash marker on exit: {e}");
+                }
+            }
+        }
+    });
 }
 
 #[cfg(test)]
