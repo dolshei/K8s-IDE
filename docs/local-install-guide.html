@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>K8s IDE 로컬 설치 가이드</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 :root {
   --bg: #f8f8f6;
@@ -61,7 +60,7 @@
 body {
   background: var(--bg);
   color: var(--fg);
-  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.65;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -71,6 +70,7 @@ body {
 
 img { max-width: 100% }
 
+/* Header */
 .page-header {
   max-width: 760px;
   margin: 0 auto;
@@ -93,6 +93,7 @@ img { max-width: 100% }
 }
 .page-header .subtitle { color: var(--fg2); font-size: 14px }
 
+/* OS Tab nav */
 .tab-nav {
   position: sticky;
   top: env(safe-area-inset-top, 0px);
@@ -134,10 +135,12 @@ body::before {
 .tab-btn:hover { background: var(--surface2); color: var(--fg) }
 .tab-btn.active { background: var(--accent-bg); color: var(--accent); font-weight: 600 }
 
+/* Main content */
 .content { max-width: 760px; margin: 0 auto }
 .os-section { display: none }
 .os-section.active { display: block }
 
+/* Section heading */
 .section-label {
   font-size: 11px;
   font-weight: 600;
@@ -147,6 +150,7 @@ body::before {
   margin-bottom: 1.25rem;
 }
 
+/* Info banner */
 .banner {
   display: flex;
   gap: .75rem;
@@ -163,6 +167,7 @@ body::before {
 .banner-text { color: var(--fg) }
 .banner-text strong { font-weight: 600 }
 
+/* Step card */
 .steps { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 2.5rem }
 .step {
   background: var(--surface);
@@ -194,6 +199,7 @@ body::before {
 .step-desc { color: var(--fg2); font-size: 13px; margin-top: .2rem }
 .step-body { padding: 0 1.1rem 1rem }
 
+/* Code block */
 .code-block {
   background: var(--code-bg);
   border-radius: 6px;
@@ -203,7 +209,7 @@ body::before {
   position: relative;
 }
 .code-block pre {
-  font-family: 'JetBrains Mono', 'Fira Mono', 'Consolas', monospace;
+  font-family: 'JetBrains Mono', 'Fira Mono', 'Cascadia Code', 'Consolas', 'SF Mono', monospace;
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--code-fg);
@@ -228,6 +234,7 @@ body::before {
 .copy-btn:hover { background: rgba(205,214,244,.25) }
 .copy-btn.copied { color: #a6e3a1 }
 
+/* Inline code */
 code {
   font-family: 'JetBrains Mono', monospace;
   font-size: .85em;
@@ -238,6 +245,7 @@ code {
   color: var(--accent);
 }
 
+/* Sub-steps */
 .sub-steps {
   font-size: 13.5px;
   padding-left: 1.25rem;
@@ -248,8 +256,10 @@ code {
 }
 .sub-steps li { list-style: decimal; color: var(--fg) }
 
+/* Divider */
 .divider { border: none; border-top: 1px solid var(--border); margin: 2rem 0 }
 
+/* Warning bypass section */
 .bypass {
   background: var(--warn-bg);
   border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
@@ -260,6 +270,7 @@ code {
 }
 .bypass h3 { font-size: 13px; font-weight: 600; color: var(--warn); margin-bottom: .6rem }
 
+/* Quick dev tip */
 .tip-card {
   background: var(--success-bg);
   border: 1px solid color-mix(in srgb, var(--success) 25%, transparent);
@@ -280,7 +291,7 @@ code {
 <div class="page-header">
   <div class="eyebrow">로컬 설치 가이드</div>
   <h1>K8s IDE — 서명 없이 로컬 빌드·설치하기</h1>
-  <p class="subtitle">소스 코드를 직접 받아 빌드한 후 macOS·Windows에서 패키지를 설치해 테스트하는 단계별 안내서입니다.</p>
+  <p class="subtitle">소스 코드를 직접 받아 빌드한 후 macOS·Windows에서 패키지를 설치해 테스트하는 단계별 안내서입니다. 최소 요구 사항: Node.js 22, pnpm 10, Rust 1.80+.</p>
 </div>
 
 <div class="tab-nav">
@@ -292,6 +303,7 @@ code {
 
 <div class="content">
 
+  <!-- ===== macOS ===== -->
   <div class="os-section active" id="sec-mac">
 
     <div class="tip-card">
@@ -338,6 +350,15 @@ xcode-select --install</pre>
             <pre>source "$HOME/.cargo/env"</pre>
             <button class="copy-btn" onclick="copyCode(this, 'source \"$HOME/.cargo/env\"')">복사</button>
           </div>
+          <div class="banner info" style="margin-top:.5rem; margin-bottom:.5rem">
+            <div class="banner-icon">💡</div>
+            <div class="banner-text"><strong>영구 설정 권장:</strong> 새 터미널을 열 때마다 cargo를 인식하려면 <code>~/.zshrc</code>에 한 줄을 추가하세요.
+              <div class="code-block" style="margin-top:.5rem">
+                <pre>echo '. "$HOME/.cargo/env"' >> ~/.zshrc</pre>
+                <button class="copy-btn" onclick="copyCode(this, 'echo \'. &quot;$HOME/.cargo/env&quot;\' >> ~/.zshrc')">복사</button>
+              </div>
+            </div>
+          </div>
           <div class="code-block">
             <pre><span class="comment"># 설치 확인 (1.80 이상이면 OK)</span>
 rustc --version</pre>
@@ -350,8 +371,8 @@ rustc --version</pre>
         <div class="step-header">
           <div class="step-num">3</div>
           <div>
-            <div class="step-title">Node.js 설치 (v20 이상)</div>
-            <div class="step-desc">프런트엔드 빌드 도구에 필요합니다.</div>
+            <div class="step-title">Node.js 설치 (v22 이상)</div>
+            <div class="step-desc">프런트엔드 빌드 도구에 필요합니다. 이 프로젝트는 Node 22를 사용합니다.</div>
           </div>
         </div>
         <div class="step-body">
@@ -367,7 +388,7 @@ rustc --version</pre>
           </div>
           <div class="code-block">
             <pre><span class="comment"># 설치 확인</span>
-node --version   <span class="comment"># v20.x.x 이상이면 OK</span></pre>
+node --version   <span class="comment"># v22.x.x 이상이면 OK</span></pre>
             <button class="copy-btn" onclick="copyCode(this, 'node --version')">복사</button>
           </div>
         </div>
@@ -378,7 +399,7 @@ node --version   <span class="comment"># v20.x.x 이상이면 OK</span></pre>
           <div class="step-num">4</div>
           <div>
             <div class="step-title">pnpm 설치</div>
-            <div class="step-desc">이 프로젝트가 사용하는 패키지 매니저입니다.</div>
+            <div class="step-desc">이 프로젝트가 사용하는 패키지 매니저입니다. v10 이상 필요.</div>
           </div>
         </div>
         <div class="step-body">
@@ -388,7 +409,7 @@ node --version   <span class="comment"># v20.x.x 이상이면 OK</span></pre>
           </div>
           <div class="code-block">
             <pre><span class="comment"># 설치 확인</span>
-pnpm --version   <span class="comment"># 9.x 이상이면 OK</span></pre>
+pnpm --version   <span class="comment"># 10.x 이상이면 OK</span></pre>
             <button class="copy-btn" onclick="copyCode(this, 'pnpm --version')">복사</button>
           </div>
         </div>
@@ -488,6 +509,7 @@ pnpm tauri build</pre>
 
   </div>
 
+  <!-- ===== Windows ===== -->
   <div class="os-section" id="sec-win">
 
     <div class="tip-card">
@@ -564,14 +586,14 @@ rustc --version</pre>
         <div class="step-header">
           <div class="step-num">4</div>
           <div>
-            <div class="step-title">Node.js 설치 (v20 이상)</div>
+            <div class="step-title">Node.js 설치 (v22 이상)</div>
           </div>
         </div>
         <div class="step-body">
-          <code>https://nodejs.org</code>에서 <strong>LTS</strong> 버전을 받아 설치합니다.
+          <code>https://nodejs.org</code>에서 <strong>22.x LTS</strong> 버전을 받아 설치합니다.
           <div class="code-block">
             <pre><span class="comment"># 설치 확인</span>
-node --version   <span class="comment"># v20.x.x 이상이면 OK</span></pre>
+node --version   <span class="comment"># v22.x.x 이상이면 OK</span></pre>
             <button class="copy-btn" onclick="copyCode(this, 'node --version')">복사</button>
           </div>
         </div>
@@ -590,7 +612,7 @@ node --version   <span class="comment"># v20.x.x 이상이면 OK</span></pre>
             <button class="copy-btn" onclick="copyCode(this, 'npm install -g pnpm')">복사</button>
           </div>
           <div class="code-block">
-            <pre>pnpm --version   <span class="comment"># 9.x 이상이면 OK</span></pre>
+            <pre>pnpm --version   <span class="comment"># 10.x 이상이면 OK</span></pre>
             <button class="copy-btn" onclick="copyCode(this, 'pnpm --version')">복사</button>
           </div>
           <div class="banner info" style="margin-top:.75rem">
@@ -707,6 +729,7 @@ pnpm tauri build</pre>
 
   </div>
 
+  <!-- 문제 해결 -->
   <hr class="divider">
   <p class="section-label">문제 해결</p>
   <div class="steps">
