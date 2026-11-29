@@ -6,6 +6,7 @@ pub mod mutate;
 pub mod portforward;
 pub mod resource;
 pub mod terminal;
+pub mod updater;
 
 use tauri_specta::{collect_commands, collect_events, Builder};
 
@@ -51,6 +52,8 @@ pub fn builder() -> Builder<tauri::Wry> {
             helm::helm_upgrade,
             crash::crash_report_check,
             crash::crash_report_clear,
+            updater::update_check,
+            updater::update_install,
         ])
         .events(collect_events![
             cluster::ClusterStatusChanged,

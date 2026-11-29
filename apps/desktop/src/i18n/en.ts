@@ -66,6 +66,18 @@ export default {
     themeLight: 'Light',
     themeDark: 'Dark',
     themeSystem: 'System',
+    sectionUpdate: 'Updates',
+    updateChannel: 'Update Channel',
+    channelStable: 'Stable',
+    channelBeta: 'Beta',
+  },
+  update: {
+    ariaLabel: 'Update notification',
+    available: 'K8s IDE {version} is available.',
+    installButton: 'Install Now',
+    dismissButton: 'Later',
+    installing: 'Installing…',
+    errorPrefix: 'Update failed: ',
   },
   pod: {
     title: 'Pods',

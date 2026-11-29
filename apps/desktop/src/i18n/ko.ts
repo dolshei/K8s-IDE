@@ -66,6 +66,18 @@ export default {
     themeLight: '라이트',
     themeDark: '다크',
     themeSystem: '시스템',
+    sectionUpdate: '업데이트',
+    updateChannel: '업데이트 채널',
+    channelStable: '안정 (Stable)',
+    channelBeta: '베타 (Beta)',
+  },
+  update: {
+    ariaLabel: '업데이트 알림',
+    available: 'K8s IDE {version} 업데이트가 있습니다.',
+    installButton: '지금 설치',
+    dismissButton: '나중에',
+    installing: '설치 중…',
+    errorPrefix: '업데이트 실패: ',
   },
   pod: {
     title: '파드',

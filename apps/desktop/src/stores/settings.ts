@@ -4,9 +4,11 @@ import { i18n } from '../i18n';
 
 export type Theme = 'light' | 'dark' | 'system';
 export type Language = 'ko' | 'en';
+export type UpdateChannel = 'stable' | 'beta';
 
 const STORAGE_THEME = 'kide:theme';
 const STORAGE_LANG = 'kide:language';
+const STORAGE_UPDATE_CHANNEL = 'kide:update-channel';
 
 function resolveTheme(pref: Theme): 'light' | 'dark' {
   if (pref === 'system') {
@@ -22,9 +24,11 @@ function applyTheme(pref: Theme) {
 export const useSettingsStore = defineStore('settings', () => {
   const savedTheme = (localStorage.getItem(STORAGE_THEME) as Theme | null) ?? 'system';
   const savedLang = (localStorage.getItem(STORAGE_LANG) as Language | null) ?? 'ko';
+  const savedChannel = (localStorage.getItem(STORAGE_UPDATE_CHANNEL) as UpdateChannel | null) ?? 'stable';
 
   const theme = ref<Theme>(savedTheme);
   const language = ref<Language>(savedLang);
+  const updateChannel = ref<UpdateChannel>(savedChannel);
 
   applyTheme(theme.value);
   i18n.global.locale.value = language.value;
@@ -58,6 +62,10 @@ export const useSettingsStore = defineStore('settings', () => {
     i18n.global.locale.value = val;
   });
 
+  watch(updateChannel, (val) => {
+    localStorage.setItem(STORAGE_UPDATE_CHANNEL, val);
+  });
+
   function setTheme(val: Theme) {
     theme.value = val;
   }
@@ -66,5 +74,9 @@ export const useSettingsStore = defineStore('settings', () => {
     language.value = val;
   }
 
-  return { theme, language, setTheme, setLanguage };
+  function setUpdateChannel(val: UpdateChannel) {
+    updateChannel.value = val;
+  }
+
+  return { theme, language, updateChannel, setTheme, setLanguage, setUpdateChannel };
 });

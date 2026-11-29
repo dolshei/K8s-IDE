@@ -99,6 +99,16 @@ export const commands = {
 	crashReportCheck: (options?: InvokeOptions) => __TAURI_INVOKE<CrashReport | null>("crash_report_check", undefined, options),
 	/**  Clears the crash report so it is not shown again on the next launch. */
 	crashReportClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("crash_report_clear", undefined, options),
+	/**
+	 *  Check for a pending update. Returns the update metadata if one is available,
+	 *  or `None` if the app is already up to date or the check fails silently.
+	 */
+	updateCheck: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize | null>("update_check", undefined, options),
+	/**
+	 *  Download and install the pending update, then restart the app.
+	 *  Returns an error string if the installation fails.
+	 */
+	updateInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("update_install", undefined, options),
 };
 
 /** Events */
@@ -513,6 +523,20 @@ export type SubscriptionId = string;
  */
 export type TerminalOutput = {
 	data: string,
+};
+
+export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
+
+export type UpdateInfo_Deserialize = {
+	version: string,
+	currentVersion: string,
+	body?: string | null,
+};
+
+export type UpdateInfo_Serialize = {
+	version: string,
+	currentVersion: string,
+	body: string | null,
 };
 
 /* Tauri Specta runtime */
