@@ -39,7 +39,7 @@ pub fn write_marker(data_dir: &Path, marker: &CrashMarker) -> std::io::Result<()
     if let Some(parent) = marker_path(data_dir).parent() {
         fs::create_dir_all(parent)?;
     }
-    let json = serde_json::to_string_pretty(marker).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    let json = serde_json::to_string_pretty(marker).map_err(std::io::Error::other)?;
     fs::write(marker_path(data_dir), json)
 }
 
