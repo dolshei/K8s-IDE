@@ -1,4 +1,8 @@
-import { commands } from '@kide/bindings';
+import { commands, events } from '@kide/bindings';
+
+export const portForwardEvents = {
+  statusChanged: events.portForwardStatusChanged,
+};
 
 export type {
   PortForwardId,
