@@ -28,6 +28,8 @@ dirs = "5"
 tracing = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
 futures = "0.3"
+tauri-plugin-updater = { workspace = true }
+tauri-plugin-process = { workspace = true }
 
 [dev-dependencies]
 specta-typescript = "0.0.15"

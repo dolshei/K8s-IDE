@@ -39,8 +39,7 @@ pub fn write_marker(data_dir: &Path, marker: &CrashMarker) -> std::io::Result<()
     if let Some(parent) = marker_path(data_dir).parent() {
         fs::create_dir_all(parent)?;
     }
-    let json = serde_json::to_string_pretty(marker)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    let json = serde_json::to_string_pretty(marker).map_err(std::io::Error::other)?;
     fs::write(marker_path(data_dir), json)
 }
 
@@ -161,10 +160,7 @@ mod tests {
             "AKIAIOSFODNN7EXAMPLE",
         ];
         for pat in &forbidden_patterns {
-            assert!(
-                !raw.contains(pat),
-                "marker file contains forbidden pattern: {pat}"
-            );
+            assert!(!raw.contains(pat), "marker file contains forbidden pattern: {pat}");
         }
 
         // All fields must be present and non-empty.
@@ -177,8 +173,7 @@ mod tests {
 
     #[test]
     fn sanitise_strips_bearer_token() {
-        let input =
-            "Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123";
+        let input = "Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123";
         let out = sanitise(input);
         assert!(!out.contains("eyJ"), "token still present after sanitise: {out}");
         assert!(out.contains("[REDACTED]"), "redacted marker missing: {out}");
