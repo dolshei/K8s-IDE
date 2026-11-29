@@ -114,6 +114,23 @@ export const useClusterStore = defineStore('cluster', () => {
     }
   }
 
+  /**
+   * Called once at start-up: reconnects the cluster the user last worked with.
+   * Never throws and never blocks start-up; a failure only shows as the card's
+   * Error status. Returns the id it tried, or null.
+   */
+  async function autoConnectLastUsed(): Promise<string | null> {
+    try {
+      await ensureLoaded();
+    } catch {
+      return null;
+    }
+    const id = activeClusterId.value;
+    if (!id || statusOf(id).type !== 'Disconnected') return null;
+    void connect(id);
+    return id;
+  }
+
   async function disconnect(id: string) {
     try {
       await clusterApi.disconnect(id);
@@ -164,6 +181,7 @@ export const useClusterStore = defineStore('cluster', () => {
     ensureLoaded,
     selectCluster,
     connect,
+    autoConnectLastUsed,
     disconnect,
     importKubeconfig,
     removeCluster,

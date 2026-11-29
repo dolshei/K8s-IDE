@@ -312,5 +312,48 @@ describe('useClusterStore', () => {
       expect(store.activeClusterId).toBeNull();
       expect(storage.has(ACTIVE_CLUSTER_STORAGE_KEY)).toBe(false);
     });
+
+    it('autoConnectLastUsed — 저장된 마지막 클러스터에 연결을 시작', async () => {
+      const { useClusterStore, ACTIVE_CLUSTER_STORAGE_KEY } = await import('../cluster');
+      storage.set(ACTIVE_CLUSTER_STORAGE_KEY, 'b');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a'), makeCluster('b')]);
+      mockConnect.mockResolvedValue(null);
+
+      const id = await store.autoConnectLastUsed();
+
+      expect(id).toBe('b');
+      expect(mockConnect).toHaveBeenCalledWith('b');
+      expect(store.statusOf('b').type).toBe('Connecting');
+    });
+
+    it('autoConnectLastUsed — 기억된 클러스터가 없으면 아무것도 하지 않음', async () => {
+      const { useClusterStore } = await import('../cluster');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a')]);
+
+      expect(await store.autoConnectLastUsed()).toBeNull();
+      expect(mockConnect).not.toHaveBeenCalled();
+    });
+
+    it('autoConnectLastUsed — 연결 실패는 던지지 않고 Error 상태로만 남김', async () => {
+      const { useClusterStore, ACTIVE_CLUSTER_STORAGE_KEY } = await import('../cluster');
+      storage.set(ACTIVE_CLUSTER_STORAGE_KEY, 'a');
+      const store = useClusterStore();
+      mockListClusters.mockResolvedValue([makeCluster('a')]);
+      mockConnect.mockRejectedValue(new Error('exec plugin failed'));
+
+      await expect(store.autoConnectLastUsed()).resolves.toBe('a');
+      await vi.waitFor(() => expect(store.statusOf('a').type).toBe('Error'));
+    });
+
+    it('autoConnectLastUsed — 목록 조회 실패에도 던지지 않음', async () => {
+      const { useClusterStore } = await import('../cluster');
+      const store = useClusterStore();
+      mockListClusters.mockRejectedValue(new Error('DB error'));
+
+      await expect(store.autoConnectLastUsed()).resolves.toBeNull();
+      expect(mockConnect).not.toHaveBeenCalled();
+    });
   });
 });

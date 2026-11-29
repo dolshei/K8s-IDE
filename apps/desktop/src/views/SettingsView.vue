@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n';
 import LanguageSetting from '../features/settings/LanguageSetting.vue';
 import ThemeSetting from '../features/settings/ThemeSetting.vue';
 import UpdateChannelSetting from '../features/settings/UpdateChannelSetting.vue';
+import AutoConnectSetting from '../features/settings/AutoConnectSetting.vue';
 import { useSettingsStore } from '../stores/settings';
 
 const { t } = useI18n();
@@ -20,6 +21,15 @@ useSettingsStore();
       <div class="settings-group">
         <ThemeSetting />
         <LanguageSetting />
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <h3 class="section-title">
+        {{ t('settings.sectionCluster') }}
+      </h3>
+      <div class="settings-group">
+        <AutoConnectSetting />
       </div>
     </section>
 
