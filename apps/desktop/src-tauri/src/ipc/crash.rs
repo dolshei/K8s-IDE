@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::{Manager, State};
-
-use crate::state::AppState;
+use tauri::Manager;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
