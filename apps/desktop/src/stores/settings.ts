@@ -9,6 +9,7 @@ export type UpdateChannel = 'stable' | 'beta';
 const STORAGE_THEME = 'kide:theme';
 const STORAGE_LANG = 'kide:language';
 const STORAGE_UPDATE_CHANNEL = 'kide:update-channel';
+const STORAGE_AUTO_CONNECT = 'kide:auto-connect';
 
 function resolveTheme(pref: Theme): 'light' | 'dark' {
   if (pref === 'system') {
@@ -29,6 +30,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<Theme>(savedTheme);
   const language = ref<Language>(savedLang);
   const updateChannel = ref<UpdateChannel>(savedChannel);
+  /** Connect the last used cluster on start-up. On unless turned off. */
+  const autoConnect = ref<boolean>(localStorage.getItem(STORAGE_AUTO_CONNECT) !== 'false');
 
   applyTheme(theme.value);
   i18n.global.locale.value = language.value;
@@ -66,6 +69,10 @@ export const useSettingsStore = defineStore('settings', () => {
     localStorage.setItem(STORAGE_UPDATE_CHANNEL, val);
   });
 
+  watch(autoConnect, (val) => {
+    localStorage.setItem(STORAGE_AUTO_CONNECT, String(val));
+  });
+
   function setTheme(val: Theme) {
     theme.value = val;
   }
@@ -78,5 +85,18 @@ export const useSettingsStore = defineStore('settings', () => {
     updateChannel.value = val;
   }
 
-  return { theme, language, updateChannel, setTheme, setLanguage, setUpdateChannel };
+  function setAutoConnect(val: boolean) {
+    autoConnect.value = val;
+  }
+
+  return {
+    theme,
+    language,
+    updateChannel,
+    autoConnect,
+    setTheme,
+    setLanguage,
+    setUpdateChannel,
+    setAutoConnect,
+  };
 });

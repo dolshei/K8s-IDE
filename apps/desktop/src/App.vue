@@ -33,7 +33,7 @@ const navItems = [
   { to: '/helm', label: 'nav.helm', icon: '⎈' },
 ] as const;
 
-useSettingsStore();
+const settingsStore = useSettingsStore();
 useCommandPaletteHotkey();
 
 const router = useRouter();
@@ -58,6 +58,9 @@ onMounted(async () => {
       clusterStore.handleStatusChanged(event.payload.id, event.payload.status);
     },
   );
+  // Reconnect the last used cluster after the status listener is in place.
+  // Not awaited: a slow or failing connection must never hold up the app.
+  if (settingsStore.autoConnect) void clusterStore.autoConnectLastUsed();
 });
 
 onUnmounted(() => {
