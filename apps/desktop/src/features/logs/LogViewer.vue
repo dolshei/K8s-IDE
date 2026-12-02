@@ -4,6 +4,7 @@ import { useVirtualizer } from '@tanstack/vue-virtual';
 import { useI18n } from 'vue-i18n';
 import { useLogsStore } from '../../stores/logs';
 import { ansiToHtml } from './ansi';
+import { formatLogTimestamp } from './podLogs';
 import type { LogLine } from '../../stores/logs';
 
 const { t } = useI18n();
@@ -52,9 +53,7 @@ function renderLine(line: LogLine): string {
 }
 
 function formatTs(ts: string): string {
-  // ISO → HH:MM:SS.mmm
-  const d = new Date(ts);
-  return d.toISOString().slice(11, 23);
+  return formatLogTimestamp(ts);
 }
 
 function onScroll(e: Event) {
@@ -75,7 +74,7 @@ function onScroll(e: Event) {
           class="log-search"
           type="search"
           :placeholder="t('logs.searchPlaceholder')"
-          aria-label="t('logs.searchPlaceholder')"
+          :aria-label="t('logs.searchPlaceholder')"
         />
       </label>
 
@@ -104,7 +103,7 @@ function onScroll(e: Event) {
         {{ t('logs.stop') }}
       </button>
 
-      <button class="log-btn log-btn-clear" @click="store.clear()">
+      <button class="log-btn log-btn-clear" @click="store.clearLines()">
         {{ t('logs.clear') }}
       </button>
     </div>

@@ -9,7 +9,22 @@ export interface LogLine {
   timestamp: string | null;
 }
 
-export type LogSessionState = 'idle' | 'streaming' | 'stopped' | 'error';
+/**
+ * - `streaming`: stream open, lines may still arrive
+ * - `ended`: the server closed the stream (all previous logs read, or the container stopped)
+ * - `stopped`: the user stopped it
+ */
+export type LogSessionState = 'idle' | 'streaming' | 'ended' | 'stopped' | 'error';
+
+/** IPC errors arrive as `{ code, message }` objects, not `Error` instances. */
+export function errorText(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    const m = (err as { message: unknown }).message;
+    if (typeof m === 'string') return m;
+  }
+  return String(err);
+}
 
 let _lineCounter = 0;
 
@@ -55,6 +70,9 @@ export const useLogsStore = defineStore('logs', () => {
     return lines.value.filter((l) => l.raw.toLowerCase().includes(lower));
   });
 
+  // Each start bumps the generation so late payloads of an older stream are ignored.
+  let generation = 0;
+
   async function startStream(
     clusterId: string,
     namespace: string | null,
@@ -62,47 +80,75 @@ export const useLogsStore = defineStore('logs', () => {
     container: string,
     params: StreamLogsParams,
   ) {
-    if (state.value === 'streaming') await stopStream();
+    if (sessionId.value) await stopStream();
+    const gen = ++generation;
     lines.value = [];
     errorMessage.value = null;
     state.value = 'streaming';
 
     try {
-      sessionId.value = await terminalApi.streamLogs(
+      const id = await terminalApi.streamLogs(
         clusterId,
         namespace,
         podName,
         container,
         params,
         (payload: LogPayload) => {
+          if (gen !== generation) return;
+          // An empty batch marks the end of the stream.
+          if (payload.lines.length === 0) {
+            if (state.value === 'streaming') state.value = 'ended';
+            return;
+          }
           for (const raw of payload.lines) {
             lines.value.push(parseLine(raw));
           }
         },
       );
+      if (gen !== generation) {
+        // Stopped or restarted while the stream was opening.
+        void terminalApi.stopStream(id).catch(() => {});
+        return;
+      }
+      sessionId.value = id;
     } catch (err) {
-      errorMessage.value = err instanceof Error ? err.message : String(err);
+      if (gen !== generation) return;
+      errorMessage.value = errorText(err);
       state.value = 'error';
     }
   }
 
   async function stopStream() {
-    if (!sessionId.value) return;
+    generation++;
+    if (state.value === 'streaming') state.value = 'stopped';
+    const id = sessionId.value;
+    if (!id) return;
+    sessionId.value = null;
     try {
-      await terminalApi.stopStream(sessionId.value);
+      await terminalApi.stopStream(id);
     } catch {
       // best-effort
     }
-    sessionId.value = null;
-    state.value = 'stopped';
   }
 
   function clear() {
+    generation++;
     lines.value = [];
     searchQuery.value = '';
     errorMessage.value = null;
     state.value = 'idle';
     sessionId.value = null;
+  }
+
+  /** Empties the view but keeps the stream running. */
+  function clearLines() {
+    lines.value = [];
+  }
+
+  /** Stops the stream (releasing the backend session) and resets the view. */
+  async function close() {
+    await stopStream();
+    clear();
   }
 
   return {
@@ -118,5 +164,7 @@ export const useLogsStore = defineStore('logs', () => {
     startStream,
     stopStream,
     clear,
+    clearLines,
+    close,
   };
 });

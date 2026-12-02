@@ -11,6 +11,7 @@ import {
   ConfirmDeleteDialog,
 } from '../../features/mutations';
 import type { PropagationPolicy } from '../../api/mutate';
+import PodLogsDialog from '../../features/logs/PodLogsDialog.vue';
 
 const props = defineProps<{
   resource: ResourceObject;
@@ -34,6 +35,9 @@ const deleteLoading = ref(false);
 const deleteError = ref<string | null>(null);
 
 const applyFlow = useApplyFlow();
+
+const isPod = computed(() => props.resourceRef.group === '' && props.resourceRef.kind === 'Pod');
+const logsOpen = ref(false);
 
 const ageLabel = computed(() => {
   if (!props.resource.creationTimestamp) return '—';
@@ -104,6 +108,14 @@ async function confirmDelete(policy: PropagationPolicy) {
     <header class="detail-header">
       <div class="detail-title-row">
         <span class="detail-kind">{{ resource.name }}</span>
+        <button
+          v-if="isPod"
+          class="detail-logs"
+          type="button"
+          @click="logsOpen = true"
+        >
+          {{ t('resource.detail.viewLogs') }}
+        </button>
         <button
           class="detail-close"
           :aria-label="t('resource.detail.close')"
@@ -203,6 +215,16 @@ async function confirmDelete(policy: PropagationPolicy) {
       </div>
     </div>
 
+    <PodLogsDialog
+      v-if="isPod"
+      :open="logsOpen"
+      :cluster-id="resourceRef.clusterId"
+      :namespace="resource.namespace ?? ''"
+      :pod-name="resource.name"
+      :raw-json="resource.rawJson"
+      @close="logsOpen = false"
+    />
+
     <ConfirmApplyDialog
       :visible="applyFlow.dialogVisible.value"
       :entries="applyFlow.entries.value"
@@ -254,6 +276,22 @@ async function confirmDelete(policy: PropagationPolicy) {
   font-weight: 600;
   color: var(--color-text-primary);
   word-break: break-all;
+}
+
+.detail-logs {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.detail-logs:hover {
+  border-color: var(--color-accent);
 }
 
 .detail-close {

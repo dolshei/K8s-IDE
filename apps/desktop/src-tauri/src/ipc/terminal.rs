@@ -5,7 +5,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use kide_core::kubeconfig::ClusterId;
-use kide_core::logs::{stream_container_logs, LogStreamParams};
+use kide_core::logs::{open_container_log_lines, pump_log_lines, LogStreamParams};
 use kide_terminal::exec::attach_exec;
 
 use crate::state::AppState;
@@ -39,6 +39,7 @@ pub struct StreamLogsParams {
 // ── Channel payloads ──────────────────────────────────────────────────────────
 
 /// A batch of log lines emitted through the log-stream channel.
+/// An empty `lines` batch is sent once when the stream has ended.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LogPayload {
@@ -93,11 +94,6 @@ pub async fn stream_logs(
             message: format!("cluster not connected: {cluster_id}"),
         })?;
 
-    let id = SessionId::new();
-    let (line_tx, mut line_rx) = tokio::sync::mpsc::channel::<String>(512);
-    let cancel = CancellationToken::new();
-    let cancel_child = cancel.child_token();
-
     let log_params = LogStreamParams {
         follow: params.follow,
         since_seconds: params.since_seconds,
@@ -106,12 +102,23 @@ pub async fn stream_logs(
         timestamps: params.timestamps,
     };
 
+    // Open the stream before returning so API errors (no previous container,
+    // unknown container, forbidden …) reach the caller instead of an empty log.
+    let lines = open_container_log_lines(client, &ns, &pod_name, &container, &log_params)
+        .await
+        .map_err(|e| SessionError::Internal {
+            message: e.user_message(),
+        })?;
+
+    let id = SessionId::new();
+    let (line_tx, mut line_rx) = tokio::sync::mpsc::channel::<String>(512);
+    let cancel = CancellationToken::new();
+    let cancel_child = cancel.child_token();
+
     let pod = pod_name.clone();
     let cont = container.clone();
     let log_task = tokio::spawn(async move {
-        if let Err(e) = stream_container_logs(client, &ns, &pod, &cont, log_params, line_tx, cancel_child).await {
-            tracing::warn!(error = %e, "log stream ended with error");
-        }
+        pump_log_lines(lines, line_tx, cancel_child, &pod, &cont).await;
     });
 
     let ch_clone = channel;
@@ -125,6 +132,9 @@ pub async fn stream_logs(
                             if !batch.is_empty() {
                                 let _ = ch_clone.send(LogPayload { lines: std::mem::take(&mut batch) });
                             }
+                            // An empty batch marks the end of the stream
+                            // (e.g. previous-container logs fully read).
+                            let _ = ch_clone.send(LogPayload { lines: Vec::new() });
                             break;
                         }
                         Some(line) => {

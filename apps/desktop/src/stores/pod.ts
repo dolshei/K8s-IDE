@@ -63,11 +63,18 @@ export const usePodStore = defineStore('pod', () => {
     }
   }
 
+  /** The watched Pod object, e.g. for its containers. */
+  function podObject(namespace: string, name: string): ResourceObject | null {
+    return (
+      watchCache.rows.value.find((o) => (o.namespace ?? '') === namespace && o.name === name) ?? null
+    );
+  }
+
   async function clear() {
     clusterId.value = null;
     errorMessage.value = null;
     await watchCache.stop();
   }
 
-  return { pods, loadState, errorMessage, clusterId, watchCluster, clear };
+  return { pods, loadState, errorMessage, clusterId, watchCluster, podObject, clear };
 });
