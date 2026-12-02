@@ -14,8 +14,9 @@ async function ensureYamlLanguage(): Promise<void> {
   yamlConfigured = true;
 
   const { configureMonacoYaml } = await import('monaco-yaml');
+  const { withLegacyWebWorker } = await import('./monacoWorkers');
 
-  configureMonacoYaml(monaco, {
+  configureMonacoYaml(withLegacyWebWorker(monaco), {
     validate: true,
     enableSchemaRequest: false,
     hover: true,
