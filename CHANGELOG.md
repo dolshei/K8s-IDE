@@ -21,6 +21,8 @@
 - 업데이트 채널 설정: 환경 설정에서 stable/beta 선택 가능 (M6-02)
 
 ### 수정
+- YAML 에디터의 검증·자동 완성·호버가 동작하지 않고 `Missing requestHandler or method: doValidation` 오류가 반복되던 문제 수정(monaco-yaml 5.x와 monaco-editor 0.58 사이의 worker 생성 방식 차이 보완)
+- 저장소에 `Cargo.lock`을 커밋해 Rust `tauri` 크레이트 버전을 고정. 새로 받은 환경에서 `tauri` 크레이트만 올라가 `@tauri-apps/api`와 버전이 어긋나던(`Found version mismatched Tauri packages`) 문제 예방
 - 로그 스트림을 여는 단계의 API 오류(이전 컨테이너 없음, 권한 없음 등)가 빈 화면 대신 오류 문구로 표시되도록 수정
 - 로그 뷰어의 [지우기]가 실행 중인 스트림까지 끊던 문제와, 정지한 스트림의 늦은 줄이 화면에 섞이던 문제 수정
 - 나노초 타임스탬프가 macOS(WebKit)에서 표시되지 않을 수 있던 문제 수정
