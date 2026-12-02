@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { usePodStore } from '../stores/pod';
 import { useClusterStore } from '../stores/cluster';
 import ClusterList from '../features/clusters/ClusterList.vue';
 import ClusterHelpDialog from '../features/clusters/ClusterHelpDialog.vue';
+import PodLogsDialog from '../features/logs/PodLogsDialog.vue';
 
 const { t } = useI18n();
 const podStore = usePodStore();
 const clusterStore = useClusterStore();
 const helpOpen = ref(false);
+
+// Pod whose log dialog is open (clicking a pod name opens it).
+const logPod = ref<{ namespace: string; name: string } | null>(null);
+const logPodRawJson = computed(() =>
+  logPod.value ? (podStore.podObject(logPod.value.namespace, logPod.value.name)?.rawJson ?? null) : null,
+);
+
+function openLogs(namespace: string, name: string) {
+  logPod.value = { namespace, name };
+}
 
 // Pods are listed only for the active cluster while it is connected.
 // ClusterList loads the cluster list on mount.
@@ -18,6 +29,7 @@ watch(
   (id) => {
     if (id) void podStore.watchCluster(id);
     else void podStore.clear();
+    logPod.value = null;
   },
   { immediate: true },
 );
@@ -115,7 +127,14 @@ onUnmounted(() => {
             :key="`${pod.namespace}/${pod.name}`"
           >
             <td class="pod-name">
-              {{ pod.name }}
+              <button
+                type="button"
+                class="pod-name-btn"
+                :aria-label="t('podLogs.open', { pod: pod.name })"
+                @click="openLogs(pod.namespace, pod.name)"
+              >
+                {{ pod.name }}
+              </button>
             </td>
             <td>{{ pod.namespace }}</td>
             <td>
@@ -133,6 +152,15 @@ onUnmounted(() => {
     <ClusterHelpDialog
       :open="helpOpen"
       @close="helpOpen = false"
+    />
+
+    <PodLogsDialog
+      :open="logPod !== null"
+      :cluster-id="clusterStore.connectedActiveId"
+      :namespace="logPod?.namespace ?? ''"
+      :pod-name="logPod?.name ?? ''"
+      :raw-json="logPodRawJson"
+      @close="logPod = null"
     />
   </div>
 </template>
@@ -243,6 +271,22 @@ onUnmounted(() => {
 .pod-name {
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
+}
+
+.pod-name-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pod-name-btn:hover,
+.pod-name-btn:focus-visible {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
 }
 
 .phase-badge {

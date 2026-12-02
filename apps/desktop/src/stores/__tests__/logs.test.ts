@@ -144,4 +144,89 @@ describe('useLogsStore', () => {
 
     expect(mockStopStream).not.toHaveBeenCalled();
   });
+
+  describe('스트림 수명주기', () => {
+    type OnData = (payload: { lines: string[] }) => void;
+    let onData: OnData | null;
+
+    beforeEach(() => {
+      onData = null;
+      mockStreamLogs.mockImplementation(
+        (_c: string, _n: string, _p: string, _ct: string, _params: unknown, ch: { onmessage: OnData }) => {
+          onData = (payload) => ch.onmessage(payload);
+          return Promise.resolve('s1');
+        },
+      );
+      mockStopStream.mockResolvedValue(null);
+    });
+
+    it('줄을 받고, 빈 배치가 오면 ended', async () => {
+      const { useLogsStore } = await import('../logs');
+      const store = useLogsStore();
+      await store.startStream('c1', 'default', 'p', 'app', { follow: false, previous: true, timestamps: true });
+
+      expect(store.state).toBe('streaming');
+      expect(store.sessionId).toBe('s1');
+      onData!({ lines: ['2026-12-02T13:37:26.123456789Z hello', 'plain'] });
+      expect(store.lines.map((l) => [l.raw, l.timestamp])).toEqual([
+        ['hello', '2026-12-02T13:37:26.123456789Z'],
+        ['plain', null],
+      ]);
+
+      onData!({ lines: [] });
+      expect(store.state).toBe('ended');
+    });
+
+    it('정지 후 늦게 도착한 줄은 무시한다', async () => {
+      const { useLogsStore } = await import('../logs');
+      const store = useLogsStore();
+      await store.startStream('c1', 'default', 'p', 'app', { follow: true, previous: false, timestamps: true });
+      const stale = onData!;
+
+      await store.stopStream();
+      expect(mockStopStream).toHaveBeenCalledWith('s1');
+      expect(store.state).toBe('stopped');
+
+      stale({ lines: ['late'] });
+      expect(store.lines).toHaveLength(0);
+    });
+
+    it('close()는 세션을 정리하고 idle로 되돌린다', async () => {
+      const { useLogsStore } = await import('../logs');
+      const store = useLogsStore();
+      await store.startStream('c1', 'default', 'p', 'app', { follow: true, previous: false, timestamps: true });
+      onData!({ lines: ['a'] });
+
+      await store.close();
+      expect(mockStopStream).toHaveBeenCalledWith('s1');
+      expect(store.state).toBe('idle');
+      expect(store.lines).toHaveLength(0);
+      expect(store.sessionId).toBeNull();
+    });
+
+    it('clearLines()는 줄만 지우고 스트림은 유지한다', async () => {
+      const { useLogsStore } = await import('../logs');
+      const store = useLogsStore();
+      await store.startStream('c1', 'default', 'p', 'app', { follow: true, previous: false, timestamps: true });
+      onData!({ lines: ['a'] });
+
+      store.clearLines();
+      expect(store.lines).toHaveLength(0);
+      onData!({ lines: ['b'] });
+      expect(store.lines.map((l) => l.raw)).toEqual(['b']);
+      expect(store.state).toBe('streaming');
+    });
+
+    it('IPC 오류 객체의 message를 보여 준다', async () => {
+      const { useLogsStore } = await import('../logs');
+      const store = useLogsStore();
+      mockStreamLogs.mockRejectedValue({
+        code: 'Internal',
+        message: 'previous terminated container "app" in pod "p" not found',
+      });
+      await store.startStream('c1', 'default', 'p', 'app', { follow: false, previous: true, timestamps: true });
+      expect(store.state).toBe('error');
+      expect(store.errorMessage).toBe('previous terminated container "app" in pod "p" not found');
+    });
+  });
 });

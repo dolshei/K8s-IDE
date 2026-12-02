@@ -332,7 +332,10 @@ export type LabelEntry = {
 	value: string,
 };
 
-/**  A batch of log lines emitted through the log-stream channel. */
+/**
+ *  A batch of log lines emitted through the log-stream channel.
+ *  An empty `lines` batch is sent once when the stream has ended.
+ */
 export type LogPayload = {
 	lines: string[],
 };
