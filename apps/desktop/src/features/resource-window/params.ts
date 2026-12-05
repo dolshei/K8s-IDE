@@ -1,4 +1,4 @@
-import type { ResourceRef } from '../../api/resource';
+import type { ResourceObject, ResourceRef } from '../../api/resource';
 
 /** Query value of `view` that makes the app show one resource instead of the full shell. */
 export const RESOURCE_WINDOW_VIEW = 'resource';
@@ -78,4 +78,13 @@ export function resourceWindowLabel(ref: ResourceRef): string {
 /** Window title: `Kind namespace/name`. */
 export function resourceWindowTitle(ref: ResourceRef): string {
   return ref.namespace ? `${ref.kind} ${ref.namespace}/${ref.name}` : `${ref.kind} ${ref.name}`;
+}
+
+/** The watched object a resource window shows, matched by name and namespace. */
+export function findWatchedResource(
+  rows: readonly ResourceObject[],
+  ref: ResourceRef,
+): ResourceObject | null {
+  const ns = ref.namespace ?? null;
+  return rows.find((r) => r.name === ref.name && (r.namespace ?? null) === ns) ?? null;
 }

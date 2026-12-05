@@ -97,23 +97,33 @@ const formatted = computed(() => {
   }
 });
 
+/** YAML as last loaded; editor content that differs from it holds the user's edits. */
+let pristineYaml = '';
+
 function initYaml() {
+  let text: string;
   try {
-    const obj = JSON.parse(props.resource.rawJson);
-    yamlContent.value = stringify(obj);
+    text = stringify(JSON.parse(props.resource.rawJson));
   } catch {
-    yamlContent.value = props.resource.rawJson;
+    text = props.resource.rawJson;
   }
+  yamlContent.value = text;
+  pristineYaml = text;
 }
 
 watch(() => props.resource, (next, prev) => {
-  initYaml();
-  // A refresh of the same object keeps the tab; another resource starts on the overview.
-  if (!prev || prev.uid !== next.uid) activeTab.value = 'overview';
+  const sameObject = !!prev && prev.uid === next.uid;
+  // A newer copy of the same object (live update, refresh) must not discard edits.
+  if (!sameObject || yamlContent.value === pristineYaml) initYaml();
+  // Another resource starts on the overview; an update keeps the current tab.
+  if (!sameObject) activeTab.value = 'overview';
 }, { immediate: true });
 
 watch(() => applyFlow.succeeded.value, (v) => {
-  if (v) emit('applied');
+  if (!v) return;
+  // Applied: the edits are on the cluster, so the next update may replace them.
+  pristineYaml = yamlContent.value;
+  emit('applied');
 });
 
 async function handleApply() {

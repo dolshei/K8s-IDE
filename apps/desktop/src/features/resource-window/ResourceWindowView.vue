@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { resourceApi, windowApi } from '../../api';
+import { windowApi } from '../../api';
 import type { ResourceObject, ResourceRef } from '../../api/resource';
 import ResourceDetailPanel from '../../components/resource/ResourceDetailPanel.vue';
+import { useWatchCache } from '../../composables/useWatchCache';
+import { findWatchedResource } from './params';
 
 /**
  * Body of a standalone resource window: the detail panel for one resource,
- * filling the window. It reads the resource straight from the cluster the
- * main window had active when the window was opened.
+ * filling the window. It watches the resource's namespace on the cluster the
+ * main window had active when the window was opened (the same watch the list
+ * uses), so the overview stays live and a deletion shows up here.
  */
 const props = defineProps<{
   resourceRef: ResourceRef;
@@ -16,27 +19,63 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-type State = 'loading' | 'loaded' | 'missing' | 'deleted' | 'error';
-const state = ref<State>('loading');
-const resource = ref<ResourceObject | null>(null);
-const errorMessage = ref<string | null>(null);
+/** No first list within this time usually means the cluster is not connected. */
+const SYNC_TIMEOUT_MS = 15_000;
 
-async function load() {
-  if (!resource.value) state.value = 'loading';
-  errorMessage.value = null;
-  try {
-    const obj = await resourceApi.getResource(props.resourceRef);
-    resource.value = obj;
-    state.value = obj ? 'loaded' : 'missing';
-  } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : String(err);
-    if (!resource.value) state.value = 'error';
+const watchCache = useWatchCache();
+const live = computed(() => findWatchedResource(watchCache.rows.value, props.resourceRef));
+
+/** Last copy seen, kept on screen while a refresh re-lists. */
+const current = ref<ResourceObject | null>(null);
+const deleted = ref(false);
+const failed = ref(false);
+const errorMessage = ref<string | null>(null);
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+type State = 'loading' | 'loaded' | 'missing' | 'deleted' | 'error';
+const state = computed<State>(() => {
+  if (deleted.value) return 'deleted';
+  if (current.value) return 'loaded';
+  if (failed.value) return 'error';
+  if (watchCache.state.value === 'live') return 'missing';
+  return 'loading';
+});
+
+watch([live, () => watchCache.state.value], ([obj, cacheState]) => {
+  if (obj) {
+    current.value = obj;
+    deleted.value = false;
+  } else if (cacheState === 'live' && current.value) {
+    // Listed and no longer there: it was deleted.
+    current.value = null;
+    deleted.value = true;
   }
+});
+
+function clearTimer() {
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
 }
 
-function handleDeleted() {
-  resource.value = null;
-  state.value = 'deleted';
+async function load() {
+  clearTimer();
+  failed.value = false;
+  errorMessage.value = null;
+  if (!current.value) deleted.value = false;
+  try {
+    await watchCache.start({ ...props.resourceRef, name: null });
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : String(err);
+    failed.value = true;
+    return;
+  }
+  timer = setTimeout(() => {
+    timer = null;
+    if (watchCache.state.value !== 'live') {
+      failed.value = true;
+      errorMessage.value = current.value ? t('resource.window.loadFailed') : null;
+    }
+  }, SYNC_TIMEOUT_MS);
 }
 
 function close() {
@@ -44,20 +83,19 @@ function close() {
 }
 
 onMounted(load);
+onBeforeUnmount(clearTimer);
 </script>
 
 <template>
   <div class="resource-window">
     <ResourceDetailPanel
-      v-if="state === 'loaded' && resource"
-      :resource="resource"
+      v-if="state === 'loaded' && current"
+      :resource="current"
       :resource-ref="resourceRef"
       :error="errorMessage"
       standalone
       @refresh="load"
-      @applied="load"
       @close="close"
-      @deleted="handleDeleted"
     />
     <div
       v-else
@@ -78,13 +116,16 @@ onMounted(load);
       </p>
       <template v-else-if="state === 'error'">
         <p>{{ t('resource.window.loadFailed') }}</p>
-        <p class="resource-window-error">
+        <p
+          v-if="errorMessage"
+          class="resource-window-error"
+        >
           {{ errorMessage }}
         </p>
       </template>
       <div class="resource-window-actions">
         <button
-          v-if="state !== 'loading' && state !== 'deleted'"
+          v-if="state !== 'loading'"
           type="button"
           class="resource-window-btn"
           @click="load"

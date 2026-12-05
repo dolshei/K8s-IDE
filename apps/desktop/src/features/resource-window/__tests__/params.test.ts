@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ResourceRef } from '../../../api/resource';
 import {
   buildResourceWindowUrl,
+  findWatchedResource,
   parseResourceWindowParams,
   resourceWindowLabel,
   resourceWindowTitle,
@@ -77,5 +78,27 @@ describe('resourceWindowTitle', () => {
   it('shows kind and namespace/name', () => {
     expect(resourceWindowTitle(pod)).toBe('Pod kube-system/coredns-589f44dc88-x2766');
     expect(resourceWindowTitle(node)).toBe('Node desktop-control-plane');
+  });
+});
+
+describe('findWatchedResource', () => {
+  const row = (name: string | null | undefined, ns: string | null | undefined) => ({
+    rawJson: '{}',
+    name: name ?? '',
+    namespace: ns ?? null,
+    uid: `${ns ?? ''}/${name}`,
+    resourceVersion: '1',
+    creationTimestamp: null,
+    labels: [],
+  });
+
+  it('matches by name and namespace', () => {
+    const rows = [row(pod.name, 'default'), row(pod.name, 'kube-system'), row('other', 'kube-system')];
+    expect(findWatchedResource(rows, pod)?.uid).toBe(`kube-system/${pod.name}`);
+  });
+
+  it('matches cluster-scoped objects and returns null when absent', () => {
+    expect(findWatchedResource([row(node.name, null)], node)?.name).toBe(node.name);
+    expect(findWatchedResource([row('x', null)], node)).toBeNull();
   });
 });
