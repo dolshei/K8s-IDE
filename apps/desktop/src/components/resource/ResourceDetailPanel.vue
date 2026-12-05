@@ -12,16 +12,29 @@ import {
 } from '../../features/mutations';
 import type { PropagationPolicy } from '../../api/mutate';
 import PodLogsDialog from '../../features/logs/PodLogsDialog.vue';
+import { openResourceWindow } from '../../features/resource-window';
+import { useResizableWidth } from '../../composables/useResizableWidth';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   resource: ResourceObject;
   resourceRef: ResourceRef;
-}>();
+  /**
+   * Shown alone in its own window: fills it, has no resize edge or
+   * "new window" button, and offers a refresh button instead.
+   */
+  standalone?: boolean;
+  /** Error from the parent, e.g. a failed refresh. */
+  error?: string | null;
+}>(), {
+  standalone: false,
+  error: null,
+});
 
 const emit = defineEmits<{
   close: [];
   applied: [];
   deleted: [];
+  refresh: [];
 }>();
 
 const { t } = useI18n();
@@ -35,6 +48,31 @@ const deleteLoading = ref(false);
 const deleteError = ref<string | null>(null);
 
 const applyFlow = useApplyFlow();
+
+/** Width the table keeps when the panel is dragged wide. */
+const MIN_TABLE_WIDTH = 240;
+const panelEl = ref<HTMLElement | null>(null);
+const resize = useResizableWidth({
+  storageKey: 'kide:detail-panel-width',
+  defaultWidth: 420,
+  minWidth: 300,
+  maxWidth: 1600,
+  measureMaxWidth: () => {
+    const parent = panelEl.value?.parentElement;
+    return parent ? parent.clientWidth - MIN_TABLE_WIDTH : null;
+  },
+});
+const panelStyle = computed(() => (props.standalone ? undefined : { width: `${resize.width.value}px` }));
+
+const windowError = ref<string | null>(null);
+async function openInWindow() {
+  windowError.value = null;
+  try {
+    await openResourceWindow(props.resourceRef);
+  } catch (e) {
+    windowError.value = e instanceof Error ? e.message : String(e);
+  }
+}
 
 const isPod = computed(() => props.resourceRef.group === '' && props.resourceRef.kind === 'Pod');
 const logsOpen = ref(false);
@@ -59,22 +97,33 @@ const formatted = computed(() => {
   }
 });
 
+/** YAML as last loaded; editor content that differs from it holds the user's edits. */
+let pristineYaml = '';
+
 function initYaml() {
+  let text: string;
   try {
-    const obj = JSON.parse(props.resource.rawJson);
-    yamlContent.value = stringify(obj);
+    text = stringify(JSON.parse(props.resource.rawJson));
   } catch {
-    yamlContent.value = props.resource.rawJson;
+    text = props.resource.rawJson;
   }
+  yamlContent.value = text;
+  pristineYaml = text;
 }
 
-watch(() => props.resource, () => {
-  initYaml();
-  activeTab.value = 'overview';
+watch(() => props.resource, (next, prev) => {
+  const sameObject = !!prev && prev.uid === next.uid;
+  // A newer copy of the same object (live update, refresh) must not discard edits.
+  if (!sameObject || yamlContent.value === pristineYaml) initYaml();
+  // Another resource starts on the overview; an update keeps the current tab.
+  if (!sameObject) activeTab.value = 'overview';
 }, { immediate: true });
 
 watch(() => applyFlow.succeeded.value, (v) => {
-  if (v) emit('applied');
+  if (!v) return;
+  // Applied: the edits are on the cluster, so the next update may replace them.
+  pristineYaml = yamlContent.value;
+  emit('applied');
 });
 
 async function handleApply() {
@@ -102,9 +151,26 @@ async function confirmDelete(policy: PropagationPolicy) {
 
 <template>
   <aside
-    class="detail-panel"
+    ref="panelEl"
+    :class="['detail-panel', { 'detail-panel--standalone': standalone, 'detail-panel--dragging': resize.dragging.value }]"
+    :style="panelStyle"
     :aria-label="t('resource.detail.panelLabel')"
   >
+    <div
+      v-if="!standalone"
+      class="detail-resize"
+      role="separator"
+      tabindex="0"
+      aria-orientation="vertical"
+      :aria-label="t('resource.detail.resize')"
+      :aria-valuenow="resize.width.value"
+      aria-valuemin="300"
+      aria-valuemax="1600"
+      :title="t('resource.detail.resizeHint')"
+      @pointerdown="resize.onPointerDown"
+      @dblclick="resize.reset"
+      @keydown="resize.onKeydown"
+    />
     <header class="detail-header">
       <div class="detail-title-row">
         <span class="detail-kind">{{ resource.name }}</span>
@@ -117,8 +183,26 @@ async function confirmDelete(policy: PropagationPolicy) {
           {{ t('resource.detail.viewLogs') }}
         </button>
         <button
+          v-if="standalone"
+          class="detail-logs"
+          type="button"
+          @click="emit('refresh')"
+        >
+          {{ t('resource.detail.refresh') }}
+        </button>
+        <button
+          v-else
+          class="detail-logs"
+          type="button"
+          :title="t('resource.detail.openWindowHint')"
+          @click="openInWindow"
+        >
+          {{ t('resource.detail.openWindow') }}
+        </button>
+        <button
           class="detail-close"
-          :aria-label="t('resource.detail.close')"
+          type="button"
+          :aria-label="standalone ? t('resource.window.closeWindow') : t('resource.detail.close')"
           @click="emit('close')"
         >
           ✕
@@ -153,6 +237,14 @@ async function confirmDelete(policy: PropagationPolicy) {
         </button>
       </div>
     </header>
+
+    <div
+      v-if="windowError || error"
+      class="detail-error detail-error--banner"
+      role="alert"
+    >
+      {{ windowError ?? error }}
+    </div>
 
     <!-- Overview tab -->
     <div v-if="activeTab === 'overview'" class="detail-body">
@@ -246,16 +338,52 @@ async function confirmDelete(policy: PropagationPolicy) {
 
 <style scoped>
 .detail-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 420px;
   min-width: 300px;
-  max-width: 600px;
+  /* Keep the table usable when the window shrinks below the remembered width. */
+  max-width: calc(100% - 240px);
   height: 100%;
   border-left: 1px solid var(--color-border);
   background: var(--color-bg-primary);
   overflow: hidden;
   flex-shrink: 0;
+}
+
+.detail-panel--standalone {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  border-left: none;
+}
+
+.detail-panel--dragging {
+  user-select: none;
+}
+
+.detail-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.detail-resize:hover,
+.detail-panel--dragging .detail-resize {
+  background: var(--color-accent);
+  opacity: 0.5;
+}
+
+.detail-resize:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .detail-header {
@@ -272,6 +400,7 @@ async function confirmDelete(policy: PropagationPolicy) {
 }
 
 .detail-kind {
+  margin-right: auto;
   font-size: var(--font-size-base);
   font-weight: 600;
   color: var(--color-text-primary);
@@ -280,7 +409,7 @@ async function confirmDelete(policy: PropagationPolicy) {
 
 .detail-logs {
   flex-shrink: 0;
-  margin-left: auto;
+  margin-left: var(--space-2);
   padding: 2px var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -430,6 +559,11 @@ async function confirmDelete(policy: PropagationPolicy) {
 .detail-actions {
   display: flex;
   gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.detail-error--banner {
+  margin: var(--space-2) var(--space-4) 0;
   flex-shrink: 0;
 }
 

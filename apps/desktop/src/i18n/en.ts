@@ -281,6 +281,18 @@ export default {
       apply: 'Preview & Apply',
       delete: 'Delete',
       applying: 'Applying…',
+      resize: 'Resize detail panel',
+      resizeHint: 'Drag or use ←/→ to resize. Double-click or press Enter to reset the width.',
+      openWindow: 'New window',
+      openWindowHint: 'Open this resource in a separate window',
+      refresh: 'Refresh',
+    },
+    window: {
+      loading: 'Loading resource…',
+      missing: 'Resource not found. It may have been deleted.',
+      deleted: 'Resource deleted.',
+      loadFailed: 'Could not load the resource. Check the cluster connection.',
+      closeWindow: 'Close window',
     },
   },
   portforward: {

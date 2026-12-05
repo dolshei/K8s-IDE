@@ -13,6 +13,8 @@ import { UpdateBanner } from './features/updater';
 import ClusterGate from './features/clusters/ClusterGate.vue';
 import ActiveClusterIndicator from './features/clusters/ActiveClusterIndicator.vue';
 import type { PaletteItem } from './features/navigation';
+import { parseResourceWindowParams } from './features/resource-window';
+import ResourceWindowView from './features/resource-window/ResourceWindowView.vue';
 
 const { t } = useI18n();
 
@@ -52,7 +54,12 @@ const paletteItems = computed<PaletteItem[]>(() => [
 const clusterStore = useClusterStore();
 let unlistenStatus: (() => void) | null = null;
 
+/** Set when this window was opened to show one resource; it then skips the app shell. */
+const resourceWindowRef = parseResourceWindowParams(window.location.search);
+
 onMounted(async () => {
+  // A resource window must not reconnect clusters: the main window owns that.
+  if (resourceWindowRef) return;
   unlistenStatus = await clusterApi.clusterEvents.statusChanged.listen(
     (event: Event<ClusterStatusChanged>) => {
       clusterStore.handleStatusChanged(event.payload.id, event.payload.status);
@@ -69,7 +76,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <ResourceWindowView
+    v-if="resourceWindowRef"
+    :resource-ref="resourceWindowRef"
+  />
+  <div
+    v-else
+    class="app-shell"
+  >
     <nav
       class="sidebar"
       role="navigation"
