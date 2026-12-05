@@ -281,6 +281,18 @@ export default {
       apply: '미리보기 & 적용',
       delete: '삭제',
       applying: '적용 중…',
+      resize: '상세 패널 너비 조절',
+      resizeHint: '드래그하거나 ←/→ 키로 너비를 조절합니다. 두 번 클릭하거나 Enter를 누르면 기본 너비로 돌아갑니다.',
+      openWindow: '새 창',
+      openWindowHint: '이 리소스를 별도 창으로 엽니다',
+      refresh: '새로고침',
+    },
+    window: {
+      loading: '리소스를 불러오는 중…',
+      missing: '리소스를 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.',
+      deleted: '리소스를 삭제했습니다.',
+      loadFailed: '리소스를 불러오지 못했습니다. 클러스터 연결 상태를 확인하세요.',
+      closeWindow: '창 닫기',
     },
   },
   portforward: {

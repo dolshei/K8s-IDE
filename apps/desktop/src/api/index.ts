@@ -8,3 +8,4 @@ export * as eventsApi from './events';
 export * as helmApi from './helm';
 export * as crashApi from './crash';
 export * as updaterApi from './updater';
+export * as windowApi from './window';

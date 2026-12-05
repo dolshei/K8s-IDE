@@ -1,9 +1,16 @@
 {
   "$schema": "https://schemas.tauri.app/v2/schema/capability.json",
   "identifier": "default",
-  "description": "Default capability for the main window",
-  "windows": ["main"],
+  "description": "Default capability for the main window and the standalone resource windows",
+  "windows": [
+    "main",
+    "resource-*"
+  ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-set-focus",
+    "core:window:allow-unminimize",
+    "core:window:allow-close"
   ]
 }

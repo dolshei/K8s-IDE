@@ -7,3 +7,4 @@ export * as portforwardApi from './portforward';
 export * as eventsApi from './events';
 export * as helmApi from './helm';
 export * as updaterApi from './updater';
+export * as windowApi from './window';
